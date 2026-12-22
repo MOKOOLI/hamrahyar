@@ -444,7 +444,14 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
 
     if (showDialog) {
         AlertDialog(
-            onDismissRequest = { showDialog = false },
+            onDismissRequest = {
+                editingTransactionId = null
+                title = ""
+                amount = ""
+                category = "خوراک"
+                transactionType = "هزینه"
+                showDialog = false
+            },
             title = { Text(if (editingTransactionId == null) "ثبت تراکنش" else "ویرایش تراکنش") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
