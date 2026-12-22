@@ -101,6 +101,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     val tasks by database.taskDao().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
+    var editingTask by remember { mutableStateOf<TaskEntity?>(null) }
     var newTitle by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("شخصی") }
     var selectedPriority by remember { mutableStateOf(2) }
@@ -154,7 +155,14 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 }
             },
             floatingActionButton = {
-                if (selectedTab != 2) FloatingActionButton(onClick = { showAddDialog = true }) {
+                if (selectedTab != 2) FloatingActionButton(onClick = {
+                    editingTask = null
+                    newTitle = ""
+                    selectedCategory = "شخصی"
+                    selectedPriority = 2
+                    dueAtMillis = null
+                    showAddDialog = true
+                }) {
                     Icon(Icons.Default.Add, contentDescription = "ثبت کار جدید")
                 }
             }
@@ -195,7 +203,14 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(tasks, key = { it.id }) { task ->
-                            TaskRow(task = task, onToggle = {
+                            TaskRow(task = task, onEdit = {
+                                editingTask = task
+                                newTitle = task.title
+                                selectedCategory = task.category
+                                selectedPriority = task.priority
+                                dueAtMillis = task.dueAtMillis
+                                showAddDialog = true
+                            }, onToggle = {
                                 scope.launch(Dispatchers.IO) {
                                     database.taskDao().update(task.copy(isDone = !task.isDone))
                                 }
@@ -218,8 +233,15 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
 
         if (showAddDialog && selectedTab != 2) {
             AlertDialog(
-                onDismissRequest = { showAddDialog = false },
-                title = { Text("ثبت کار جدید") },
+                onDismissRequest = {
+                    editingTask = null
+                    newTitle = ""
+                    selectedCategory = "شخصی"
+                    selectedPriority = 2
+                    dueAtMillis = null
+                    showAddDialog = false
+                },
+                title = { Text(if (editingTask == null) "ثبت کار جدید" else "ویرایش کار") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
@@ -257,29 +279,39 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         val category = selectedCategory
                         val priority = selectedPriority
                         val due = dueAtMillis
+                        val existing = editingTask
                         scope.launch {
                             val id = withContext(Dispatchers.IO) {
-                                database.taskDao().insert(
-                                    TaskEntity(
-                                        title = title,
-                                        category = category,
-                                        priority = priority,
-                                        dueAtMillis = due
+                                if (existing == null) {
+                                    database.taskDao().insert(
+                                        TaskEntity(title = title, category = category,
+                                            priority = priority, dueAtMillis = due)
                                     )
-                                )
+                                } else {
+                                    database.taskDao().update(
+                                        existing.copy(title = title, category = category,
+                                            priority = priority, dueAtMillis = due)
+                                    )
+                                    existing.id
+                                }
                             }
                             if (due != null) scheduleReminder(id, title, due)
+                            else ReminderScheduler.cancel(context, id)
                         }
+                        editingTask = null
                         newTitle = ""
                         selectedCategory = "شخصی"
                         selectedPriority = 2
                         dueAtMillis = null
                         showAddDialog = false
-                    }) { Text("ثبت کار") }
+                    }) { Text(if (editingTask == null) "ثبت کار" else "ذخیره تغییرات") }
                 },
                 dismissButton = {
                     TextButton(onClick = {
+                        editingTask = null
                         newTitle = ""
+                        selectedCategory = "شخصی"
+                        selectedPriority = 2
                         dueAtMillis = null
                         showAddDialog = false
                     }) { Text("انصراف") }
@@ -610,7 +642,7 @@ private fun SummaryCard(title: String, value: String, modifier: Modifier = Modif
 }
 
 @Composable
-private fun TaskRow(task: TaskEntity, onToggle: () -> Unit, onDelete: () -> Unit) {
+private fun TaskRow(task: TaskEntity, onEdit: () -> Unit, onToggle: () -> Unit, onDelete: () -> Unit) {
     Card(shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
@@ -623,6 +655,7 @@ private fun TaskRow(task: TaskEntity, onToggle: () -> Unit, onDelete: () -> Unit
                 Icon(if (task.isDone) Icons.Default.CheckCircle else Icons.Default.Notifications,
                     contentDescription = if (task.isDone) "انجام‌شده" else "در انتظار",
                     tint = MaterialTheme.colorScheme.primary)
+                TextButton(onClick = onEdit) { Text("ویرایش") }
                 TextButton(onClick = onDelete) { Text("حذف") }
             }
             Text(
