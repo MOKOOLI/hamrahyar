@@ -73,6 +73,7 @@ import ir.hamrahyar.app.data.ObligationEntity
 import ir.hamrahyar.app.data.LifeEntryEntity
 import ir.hamrahyar.app.data.TaskEntity
 import ir.hamrahyar.app.reminders.ReminderScheduler
+import ir.hamrahyar.app.reminders.ReminderType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -756,6 +757,8 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     var showDatePicker by remember { mutableStateOf(false) }
     var repeatIntervalDays by remember { mutableStateOf<Int?>(null) }
     var repeatMenuExpanded by remember { mutableStateOf(false) }
+    var reminderType by remember { mutableStateOf(ReminderType.GENERAL) }
+    var reminderTypeMenuExpanded by remember { mutableStateOf(false) }
     val exportBackup = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
@@ -862,6 +865,17 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("عنوان") }, singleLine = true)
                     OutlinedTextField(value = details, onValueChange = { details = it },
                         label = { Text("توضیحات، نشانی یا جزئیات") }, minLines = 2)
+                    OutlinedButton(onClick = { reminderTypeMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("نوع یادآوری: ${reminderType.label}")
+                    }
+                    DropdownMenu(expanded = reminderTypeMenuExpanded, onDismissRequest = { reminderTypeMenuExpanded = false }) {
+                        ReminderType.all.forEach { option ->
+                            DropdownMenuItem(text = { Text(option.label) }, onClick = {
+                                reminderType = option
+                                reminderTypeMenuExpanded = false
+                            })
+                        }
+                    }
                     OutlinedTextField(value = amount, onValueChange = {
                         amount = it.normalizeDigits().filter { ch -> ch in '0'..'9' }
                     }, label = { Text("مبلغ به تومان (اختیاری)") }, singleLine = true)
@@ -887,16 +901,17 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                 Button(enabled = title.isNotBlank() && (repeatIntervalDays == null || dueAt != null), onClick = {
                     val entry = LifeEntryEntity(module = selectedModule, title = title.trim(),
                         details = details.trim(), amountToman = amount.toLongOrNull(), dueAtMillis = dueAt,
-                        repeatIntervalDays = if (selectedModule == "قبض‌ها و پرداخت‌های دوره‌ای") repeatIntervalDays else null)
+                        repeatIntervalDays = if (selectedModule == "قبض‌ها و پرداخت‌های دوره‌ای") repeatIntervalDays else null,
+                        reminderType = reminderType.key)
                     scope.launch(Dispatchers.IO) {
                         val id = database.lifeEntryDao().insert(entry)
                         dueAt?.let { due ->
                             val reminderId = LIFE_REMINDER_BASE + id
-                            if (entry.repeatIntervalDays != null) ReminderScheduler.scheduleRecurring(context, reminderId, entry.title, due, entry.repeatIntervalDays)
-                            else ReminderScheduler.schedule(context, reminderId, entry.title, due)
+                            if (entry.repeatIntervalDays != null) ReminderScheduler.scheduleRecurring(context, reminderId, entry.title, due, entry.repeatIntervalDays, reminderType.notificationMessage)
+                            else ReminderScheduler.schedule(context, reminderId, entry.title, due, reminderType.notificationMessage)
                         }
                     }
-                    title = ""; details = ""; amount = ""; dueAt = null; repeatIntervalDays = null; showForm = false
+                    title = ""; details = ""; amount = ""; dueAt = null; repeatIntervalDays = null; reminderType = ReminderType.GENERAL; showForm = false
                 }) { Text("ذخیره") }
             },
             dismissButton = { TextButton(onClick = { showForm = false }) { Text("انصراف") } })
