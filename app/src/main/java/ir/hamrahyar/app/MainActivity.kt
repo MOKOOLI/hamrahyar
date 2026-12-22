@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.res.Configuration
 import android.app.Activity
+import android.app.TimePickerDialog
 import android.widget.Toast
 import android.content.pm.PackageManager
 import android.os.Build
@@ -881,7 +882,24 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                         amount = it.normalizeDigits().filter { ch -> ch in '0'..'9' }
                     }, label = { Text("مبلغ به تومان (اختیاری)") }, singleLine = true)
                     OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(dueAt?.let { "سررسید: " + PersianDateFormatter.format(it) } ?: "تعیین تاریخ اختیاری")
+                        Text(dueAt?.let { "تاریخ: " + PersianDateFormatter.format(it) } ?: "تعیین تاریخ اختیاری")
+                    }
+                    OutlinedButton(enabled = dueAt != null, onClick = {
+                        val base = dueAt ?: System.currentTimeMillis()
+                        val calendar = java.util.Calendar.getInstance().apply { timeInMillis = base }
+                        TimePickerDialog(context, { _, hour, minute ->
+                            val updated = java.util.Calendar.getInstance().apply {
+                                timeInMillis = base
+                                set(java.util.Calendar.HOUR_OF_DAY, hour)
+                                set(java.util.Calendar.MINUTE, minute)
+                                set(java.util.Calendar.SECOND, 0)
+                                set(java.util.Calendar.MILLISECOND, 0)
+                            }
+                            dueAt = updated.timeInMillis
+                        }, calendar.get(java.util.Calendar.HOUR_OF_DAY),
+                            calendar.get(java.util.Calendar.MINUTE), true).show()
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(dueAt?.let { "ساعت یادآوری: " + formatPersianTime(it) } ?: "ابتدا تاریخ را انتخاب کن")
                     }
                     OutlinedButton(enabled = dueAt != null, onClick = { repeatMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("تکرار یادآوری: " + when (repeatIntervalDays) {
@@ -925,7 +943,7 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
         PersianDatePickerDialog(
             initialMillis = dueAt,
             onDismiss = { showDatePicker = false },
-            onDateSelected = { selected -> dueAt = selected; showDatePicker = false }
+            onDateSelected = { selected -> dueAt = mergeDateAndTime(selected, dueAt); showDatePicker = false }
         )
     }
 }
@@ -1075,3 +1093,18 @@ private fun TaskRow(task: TaskEntity, onEdit: () -> Unit, onToggle: () -> Unit, 
         }
     }
 }
+
+private fun mergeDateAndTime(selectedDateMillis: Long, previousMillis: Long?): Long {
+    val selected = java.util.Calendar.getInstance().apply { timeInMillis = selectedDateMillis }
+    if (previousMillis != null) {
+        val previous = java.util.Calendar.getInstance().apply { timeInMillis = previousMillis }
+        selected.set(java.util.Calendar.HOUR_OF_DAY, previous.get(java.util.Calendar.HOUR_OF_DAY))
+        selected.set(java.util.Calendar.MINUTE, previous.get(java.util.Calendar.MINUTE))
+    }
+    selected.set(java.util.Calendar.SECOND, 0)
+    selected.set(java.util.Calendar.MILLISECOND, 0)
+    return selected.timeInMillis
+}
+
+private fun formatPersianTime(millis: Long): String =
+    java.text.SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(millis)).toPersianDigits()
