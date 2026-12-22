@@ -351,6 +351,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
         if (showTaskDatePicker) {
             PersianDatePickerDialog(
                 initialMillis = dueAtMillis,
+                minimumMillis = System.currentTimeMillis(),
                 onDismiss = { showTaskDatePicker = false },
                 onDateSelected = { selected -> dueAtMillis = selected; showTaskDatePicker = false }
             )
