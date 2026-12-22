@@ -620,7 +620,10 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
                         }) { Text("تسویه کامل") }
                     }
                     TextButton(onClick = {
-                        scope.launch(Dispatchers.IO) { database.obligationDao().delete(item.id) }
+                        scope.launch(Dispatchers.IO) {
+                            database.obligationPaymentDao().deleteForObligation(item.id)
+                            database.obligationDao().delete(item.id)
+                        }
                     }) { Text("حذف") }
                 }
             }
