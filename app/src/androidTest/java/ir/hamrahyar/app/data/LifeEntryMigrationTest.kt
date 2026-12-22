@@ -1,0 +1,68 @@
+package ir.hamrahyar.app.data
+
+import android.content.Context
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class LifeEntryMigrationTest {
+    @Test
+    fun migrationEightToNinePreservesRowsAndAddsGeneralReminderType() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val callback = object : SupportSQLiteOpenHelper.Callback(8) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE life_entries (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        module TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        details TEXT NOT NULL,
+                        amountToman INTEGER,
+                        dueAtMillis INTEGER,
+                        isDone INTEGER NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        repeatIntervalDays INTEGER
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """INSERT INTO life_entries
+                       (id, module, title, details, amountToman, dueAtMillis, isDone, createdAtMillis, repeatIntervalDays)
+                       VALUES (41, 'اسناد', 'تمدید کارت', 'یادداشت قدیمی', NULL, 1900000000000, 0, 1800000000000, 365)"""
+                )
+            }
+
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name("migration-v8-test.db")
+                .callback(callback)
+                .build()
+        )
+
+        try {
+            val db = helper.writableDatabase
+            HamrahYarDatabase.MIGRATION_8_9.migrate(db)
+            db.query("PRAGMA user_version = 9").close()
+            db.query(
+                "SELECT id, module, title, details, repeatIntervalDays, reminderType FROM life_entries WHERE id = 41"
+            ).use { cursor ->
+                check(cursor.moveToFirst()) { "رکورد نسخه ۸ پس از مهاجرت حذف شده است" }
+                assertEquals(41L, cursor.getLong(0))
+                assertEquals("اسناد", cursor.getString(1))
+                assertEquals("تمدید کارت", cursor.getString(2))
+                assertEquals("یادداشت قدیمی", cursor.getString(3))
+                assertEquals(365, cursor.getInt(4))
+                assertEquals("general", cursor.getString(5))
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase("migration-v8-test.db")
+        }
+    }
+}
