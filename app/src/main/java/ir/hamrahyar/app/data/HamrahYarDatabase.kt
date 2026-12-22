@@ -7,8 +7,10 @@ import androidx.room.RoomDatabase
 import androidx.room.withTransaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import java.io.File
+import java.util.UUID
 
-@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class], version = 8, exportSchema = false)
+@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class], version = 9, exportSchema = false)
 abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun expenseDao(): ExpenseDao
@@ -142,9 +144,40 @@ abstract class HamrahYarDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE life_entries ADD COLUMN reminderType TEXT NOT NULL DEFAULT 'general'")
+            }
+        }
+
         @Volatile private var INSTANCE: HamrahYarDatabase? = null
 
         fun clearInstance() { INSTANCE = null }
+
+        /** Validates a backup with Room's generated schema validator on a disposable copy. */
+        internal fun validateBackupSchema(context: Context, backupFile: File) {
+            val name = "hamrahyar-validation-${UUID.randomUUID()}.db"
+            val validationFile = context.getDatabasePath(name)
+            validationFile.parentFile?.mkdirs()
+            backupFile.copyTo(validationFile, overwrite = true)
+
+            val validationDatabase = Room.databaseBuilder(
+                context.applicationContext,
+                HamrahYarDatabase::class.java,
+                name
+            ).addMigrations(
+                MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
+                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
+                MIGRATION_7_8, MIGRATION_8_9
+            ).build()
+
+            try {
+                validationDatabase.openHelper.writableDatabase
+            } finally {
+                validationDatabase.close()
+                context.deleteDatabase(name)
+            }
+        }
 
         fun getInstance(context: Context): HamrahYarDatabase =
             INSTANCE ?: synchronized(this) {
@@ -152,7 +185,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
                     context.applicationContext,
                     HamrahYarDatabase::class.java,
                     "hamrahyar.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                     .build().also { INSTANCE = it }
             }
     }
