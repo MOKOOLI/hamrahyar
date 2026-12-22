@@ -49,6 +49,22 @@ class PersianRecurrenceTest {
     }
 
     @Test
+    fun monthlyOriginalDayIsRestoredAfterAThirtyDayMonth() {
+        val first = persian(1404, 5, 31)
+        val clamped = PersianRecurrence.nextOccurrence(
+            first, PersianRepeatRule.MONTHLY, utc, anchorDay = 31, anchorMonth = 5
+        )
+        assertEquals(30, fields(clamped).get(Calendar.DAY_OF_MONTH))
+
+        val following = PersianRecurrence.nextOccurrence(
+            clamped, PersianRepeatRule.MONTHLY, utc, anchorDay = 31, anchorMonth = 5
+        )
+        assertEquals(1404, fields(following).get(Calendar.YEAR))
+        assertEquals(7, fields(following).get(Calendar.MONTH))
+        assertEquals(31, fields(following).get(Calendar.DAY_OF_MONTH))
+    }
+
+    @Test
     fun yearlyFromLeapEsfandThirtyClampsToEsfandTwentyNine() {
         val next = fields(PersianRecurrence.nextOccurrence(
             persian(1403, 11, 30), PersianRepeatRule.YEARLY, utc
