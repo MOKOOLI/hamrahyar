@@ -937,13 +937,13 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                     }
                     OutlinedButton(enabled = dueAt != null, onClick = { repeatMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("تکرار یادآوری: " + when (repeatIntervalDays) {
-                            1 -> "روزانه"; 7 -> "هفتگی"; 30 -> "ماهانه (تقریبی، ۳۰ روز)"
-                            365 -> "سالانه (تقریبی، ۳۶۵ روز)"; else -> "بدون تکرار"
+                            1 -> "روزانه"; 7 -> "هفتگی"; 30 -> "ماهانه شمسی"
+                            365 -> "سالانه شمسی"; else -> "بدون تکرار"
                         })
                     }
                     DropdownMenu(expanded = repeatMenuExpanded, onDismissRequest = { repeatMenuExpanded = false }) {
                         listOf(null to "بدون تکرار", 1 to "روزانه", 7 to "هفتگی",
-                            30 to "ماهانه (تقریبی، ۳۰ روز)", 365 to "سالانه (تقریبی، ۳۶۵ روز)")
+                            30 to "ماهانه شمسی", 365 to "سالانه شمسی")
                             .forEach { (days, label) ->
                                 DropdownMenuItem(text = { Text(label) }, onClick = {
                                     repeatIntervalDays = days
