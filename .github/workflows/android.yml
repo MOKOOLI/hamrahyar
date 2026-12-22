@@ -56,8 +56,11 @@ jobs:
   instrumentation:
     name: آزمون پایگاه داده روی شبیه‌ساز
     needs: verify
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # Android Emulator 37 requires explicit TCG opt-in when hosted runners lack KVM.
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - name: دریافت کد
         uses: actions/checkout@v4
@@ -85,4 +88,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          disable-linux-hw-accel: true
           script: gradle :app:connectedDebugAndroidTest --no-daemon
