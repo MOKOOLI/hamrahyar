@@ -67,6 +67,7 @@ import ir.hamrahyar.app.calendar.PersianDateFormatter
 import ir.hamrahyar.app.data.BudgetEntity
 import ir.hamrahyar.app.data.ExpenseEntity
 import ir.hamrahyar.app.data.HamrahYarDatabase
+import ir.hamrahyar.app.data.ObligationEntity
 import ir.hamrahyar.app.data.TaskEntity
 import ir.hamrahyar.app.reminders.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
@@ -402,6 +403,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
             Text("برای کنترل مخارج، می‌توانی سقف هزینه هر دسته را تعیین کنی.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         }
+        ObligationsSection(database)
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Text("تراکنش‌ها", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -537,6 +539,100 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                     showDialog = false
                 }) { Text("انصراف") }
             }
+        )
+    }
+}
+
+@Composable
+private fun ObligationsSection(database: HamrahYarDatabase) {
+    val items by database.obligationDao().observeAll().collectAsState(initial = emptyList())
+    val debt by database.obligationDao().observeOpenDebtTotal().collectAsState(initial = 0L)
+    val receivable by database.obligationDao().observeOpenReceivableTotal().collectAsState(initial = 0L)
+    val scope = rememberCoroutineScope()
+    var showForm by remember { mutableStateOf(false) }
+    var title by remember { mutableStateOf("") }
+    var counterparty by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf("بدهی") }
+    var kindExpanded by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("بدهی و طلب", style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { showForm = true }) { Text("ثبت مورد") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MiniMoneyCard("بدهی باز", debt, Color(0xFFB54735), Modifier.weight(1f))
+            MiniMoneyCard("طلب باز", receivable, Color(0xFF16734A), Modifier.weight(1f))
+        }
+        items.forEach { item ->
+            Card(shape = RoundedCornerShape(14.dp)) {
+                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(item.title, fontWeight = FontWeight.SemiBold)
+                        Text(listOf(item.kind, item.counterparty, if (item.isSettled) "تسویه‌شده" else "باز")
+                            .filter { it.isNotBlank() }.joinToString(" • "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary)
+                        Text(item.amountToman.toPersianDigits().formatThousands() + " تومان",
+                            fontWeight = FontWeight.Bold)
+                    }
+                    if (!item.isSettled) {
+                        TextButton(onClick = {
+                            scope.launch(Dispatchers.IO) {
+                                database.obligationDao().update(item.copy(isSettled = true))
+                            }
+                        }) { Text("تسویه") }
+                    }
+                    TextButton(onClick = {
+                        scope.launch(Dispatchers.IO) { database.obligationDao().delete(item.id) }
+                    }) { Text("حذف") }
+                }
+            }
+        }
+    }
+
+    if (showForm) {
+        AlertDialog(
+            onDismissRequest = { showForm = false },
+            title = { Text("ثبت بدهی یا طلب") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { kindExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("نوع: $kind")
+                    }
+                    DropdownMenu(expanded = kindExpanded, onDismissRequest = { kindExpanded = false }) {
+                        listOf("بدهی", "طلب").forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = {
+                                kind = option
+                                kindExpanded = false
+                            })
+                        }
+                    }
+                    OutlinedTextField(value = title, onValueChange = { title = it },
+                        label = { Text("عنوان") }, singleLine = true)
+                    OutlinedTextField(value = counterparty, onValueChange = { counterparty = it },
+                        label = { Text("طرف حساب (اختیاری)") }, singleLine = true)
+                    OutlinedTextField(value = amount, onValueChange = {
+                        amount = it.normalizeDigits().filter { ch -> ch in '0'..'9' }
+                    }, label = { Text("مبلغ به تومان") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                Button(enabled = title.isNotBlank() && (amount.toLongOrNull() ?: 0L) > 0L,
+                    onClick = {
+                        val record = ObligationEntity(title = title.trim(),
+                            counterparty = counterparty.trim(), amountToman = amount.toLong(), kind = kind)
+                        scope.launch(Dispatchers.IO) { database.obligationDao().insert(record) }
+                        title = ""
+                        counterparty = ""
+                        amount = ""
+                        kind = "بدهی"
+                        showForm = false
+                    }) { Text("ذخیره") }
+            },
+            dismissButton = { TextButton(onClick = { showForm = false }) { Text("انصراف") } }
         )
     }
 }
