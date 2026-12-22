@@ -37,6 +37,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -63,6 +64,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import ir.hamrahyar.app.calendar.PersianDateFormatter
+import ir.hamrahyar.app.data.BudgetEntity
 import ir.hamrahyar.app.data.ExpenseEntity
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import ir.hamrahyar.app.data.TaskEntity
@@ -327,12 +329,16 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     val transactions by database.expenseDao().observeAll().collectAsState(initial = emptyList())
     val expenses by database.expenseDao().observeTotalExpensesToman().collectAsState(initial = 0L)
     val income by database.expenseDao().observeTotalIncomeToman().collectAsState(initial = 0L)
+    val budgets by database.budgetDao().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showDialog by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("خوراک") }
     var transactionType by remember { mutableStateOf("هزینه") }
+    var showBudgetDialog by remember { mutableStateOf(false) }
+    var budgetCategory by remember { mutableStateOf("خوراک") }
+    var budgetAmount by remember { mutableStateOf("") }
     var typeMenuExpanded by remember { mutableStateOf(false) }
     val balance = income - expenses
 
@@ -349,6 +355,19 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             MiniMoneyCard("درآمد", income, Color(0xFF16734A), Modifier.weight(1f))
             MiniMoneyCard("هزینه", expenses, Color(0xFFB54735), Modifier.weight(1f))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text("بودجه‌های ماهانه", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = { showBudgetDialog = true }) { Text("تنظیم بودجه") }
+        }
+        if (budgets.isNotEmpty()) {
+            budgets.forEach { budget ->
+                BudgetProgressCard(budget, database, monthStartMillis())
+            }
+        } else {
+            Text("برای کنترل مخارج، می‌توانی سقف هزینه هر دسته را تعیین کنی.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         }
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -383,6 +402,35 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                 }
             }
         }
+    }
+
+    if (showBudgetDialog) {
+        AlertDialog(
+            onDismissRequest = { showBudgetDialog = false },
+            title = { Text("تنظیم بودجه ماهانه") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CategoryPicker(budgetCategory) { budgetCategory = it }
+                    OutlinedTextField(
+                        value = budgetAmount,
+                        onValueChange = { value -> budgetAmount = value.filter { ch -> ch in '0'..'9' } },
+                        label = { Text("سقف ماهانه به تومان") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(enabled = (budgetAmount.toLongOrNull() ?: 0L) > 0L, onClick = {
+                    val budget = BudgetEntity(budgetCategory, budgetAmount.toLong())
+                    scope.launch(Dispatchers.IO) { database.budgetDao().save(budget) }
+                    budgetAmount = ""
+                    showBudgetDialog = false
+                }) { Text("ذخیره بودجه") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBudgetDialog = false }) { Text("انصراف") }
+            }
+        )
     }
 
     if (showDialog) {
@@ -432,6 +480,37 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
         )
     }
 }
+
+@Composable
+private fun BudgetProgressCard(budget: BudgetEntity, database: HamrahYarDatabase, monthStart: Long) {
+    val spent by database.expenseDao()
+        .observeCategoryExpensesSince(budget.category, monthStart)
+        .collectAsState(initial = 0L)
+    val ratio = (spent.toDouble() / budget.monthlyLimitToman.toDouble()).toFloat().coerceIn(0f, 1f)
+    Card(shape = RoundedCornerShape(15.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(budget.category, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("${(spent * 100 / budget.monthlyLimitToman.coerceAtLeast(1)).toPersianDigits()}٪",
+                    style = MaterialTheme.typography.labelMedium)
+            }
+            LinearProgressIndicator(progress = ratio, modifier = Modifier.fillMaxWidth())
+            Text(
+                "${spent.toPersianDigits().formatThousands()} از ${budget.monthlyLimitToman.toPersianDigits().formatThousands()} تومان",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary
+            )
+        }
+    }
+}
+
+private fun monthStartMillis(): Long = Calendar.getInstance().apply {
+    set(Calendar.DAY_OF_MONTH, 1)
+    set(Calendar.HOUR_OF_DAY, 0)
+    set(Calendar.MINUTE, 0)
+    set(Calendar.SECOND, 0)
+    set(Calendar.MILLISECOND, 0)
+}.timeInMillis
 
 @Composable
 private fun MiniMoneyCard(title: String, amount: Long, tint: Color, modifier: Modifier = Modifier) {
