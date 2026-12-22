@@ -28,6 +28,41 @@ class ObligationPaymentDaoTest {
         database.close()
     }
 
+
+    @Test
+    fun atomicPaymentRejectsOverpaymentAndPreservesOutstandingBalance() = runBlocking {
+        val id = database.obligationDao().insert(
+            ObligationEntity(title = "بدهی آزمون", amountToman = 500_000, kind = "بدهی")
+        )
+        assertEquals(true, database.recordPayment(id, 200_000))
+        assertEquals(false, database.recordPayment(id, 400_000))
+        assertEquals(200_000L, database.obligationPaymentDao().totalPaid(id))
+        assertEquals(300_000L, database.obligationDao().observeOpenDebtTotal().first())
+    }
+
+    @Test
+    fun exactFinalPaymentSettlesObligationAndFurtherPaymentsAreRejected() = runBlocking {
+        val id = database.obligationDao().insert(
+            ObligationEntity(title = "تسویه آزمون", amountToman = 300_000, kind = "بدهی")
+        )
+        assertEquals(true, database.recordPayment(id, 300_000))
+        assertEquals(false, database.recordPayment(id, 1))
+        assertEquals(300_000L, database.obligationPaymentDao().totalPaid(id))
+        assertEquals(0L, database.obligationDao().observeOpenDebtTotal().first())
+    }
+
+    @Test
+    fun settleObligationRecordsOnlyRemainingBalance() = runBlocking {
+        val id = database.obligationDao().insert(
+            ObligationEntity(title = "تسویه مرحله‌ای", amountToman = 900_000, kind = "بدهی")
+        )
+        assertEquals(true, database.recordPayment(id, 350_000))
+        assertEquals(true, database.settleObligation(id))
+        assertEquals(false, database.settleObligation(id))
+        assertEquals(900_000L, database.obligationPaymentDao().totalPaid(id))
+        assertEquals(0L, database.obligationDao().observeOpenDebtTotal().first())
+    }
+
     @Test
     fun partialPaymentsReduceOutstandingBalanceAndFullSettlementClosesIt() = runBlocking {
         val id = database.obligationDao().insert(

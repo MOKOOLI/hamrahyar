@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.withTransaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
@@ -15,6 +16,44 @@ abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun obligationDao(): ObligationDao
     abstract fun obligationPaymentDao(): ObligationPaymentDao
     abstract fun lifeEntryDao(): LifeEntryDao
+
+    /** Records a payment atomically and settles the obligation at zero balance. */
+    suspend fun recordPayment(
+        obligationId: Long,
+        amountToman: Long,
+        note: String = ""
+    ): Boolean = withTransaction {
+        if (amountToman <= 0L) return@withTransaction false
+        val obligation = obligationDao().getById(obligationId)
+            ?: return@withTransaction false
+        if (obligation.isSettled) return@withTransaction false
+        val paid = obligationPaymentDao().totalPaid(obligationId)
+        val remaining = (obligation.amountToman - paid).coerceAtLeast(0L)
+        if (remaining == 0L || amountToman > remaining) return@withTransaction false
+
+        obligationPaymentDao().insert(
+            ObligationPaymentEntity(obligationId = obligationId, amountToman = amountToman, note = note)
+        )
+        if (amountToman == remaining) {
+            obligationDao().update(obligation.copy(isSettled = true))
+        }
+        true
+    }
+
+    /** Records the exact remaining balance as one final payment. */
+    suspend fun settleObligation(obligationId: Long): Boolean = withTransaction {
+        val obligation = obligationDao().getById(obligationId)
+            ?: return@withTransaction false
+        if (obligation.isSettled) return@withTransaction false
+        val paid = obligationPaymentDao().totalPaid(obligationId)
+        val remaining = (obligation.amountToman - paid).coerceAtLeast(0L)
+        if (remaining <= 0L) return@withTransaction false
+        obligationPaymentDao().insert(
+            ObligationPaymentEntity(obligationId = obligationId, amountToman = remaining, note = "تسویه کامل")
+        )
+        obligationDao().update(obligation.copy(isSettled = true))
+        true
+    }
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {

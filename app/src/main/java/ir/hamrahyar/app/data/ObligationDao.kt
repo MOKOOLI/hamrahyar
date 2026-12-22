@@ -17,6 +17,9 @@ interface ObligationDao {
     @Query("SELECT COALESCE(SUM(o.amountToman - COALESCE((SELECT SUM(p.amountToman) FROM obligation_payments p WHERE p.obligationId = o.id), 0)), 0) FROM obligations o WHERE o.kind = 'طلب' AND o.isSettled = 0")
     fun observeOpenReceivableTotal(): Flow<Long>
 
+    @Query("SELECT * FROM obligations WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): ObligationEntity?
+
     @Insert
     suspend fun insert(item: ObligationEntity): Long
 

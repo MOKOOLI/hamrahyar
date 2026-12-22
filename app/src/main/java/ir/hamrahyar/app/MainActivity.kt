@@ -72,7 +72,6 @@ import ir.hamrahyar.app.data.ExpenseEntity
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import ir.hamrahyar.app.data.ObligationEntity
 import ir.hamrahyar.app.data.LifeEntryEntity
-import ir.hamrahyar.app.data.ObligationPaymentEntity
 import ir.hamrahyar.app.data.TaskEntity
 import ir.hamrahyar.app.reminders.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
@@ -105,6 +104,7 @@ class MainActivity : ComponentActivity() {
 private fun HamrahYarApp(database: HamrahYarDatabase) {
     val context = LocalContext.current
     val tasks by database.taskDao().observeAll().collectAsState(initial = emptyList())
+    val upcomingLifeEntries by database.lifeEntryDao().observePendingDue().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<TaskEntity?>(null) }
@@ -206,6 +206,30 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SummaryCard("کارهای باقی‌مانده", tasks.count { !it.isDone }.toString(), Modifier.weight(1f))
                     SummaryCard("انجام‌شده", tasks.count { it.isDone }.toString(), Modifier.weight(1f))
+                }
+                if (upcomingLifeEntries.isNotEmpty()) {
+                    Text("موعدهای نزدیک زندگی", style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold)
+                    upcomingLifeEntries.take(4).forEach { entry ->
+                        Card(shape = RoundedCornerShape(14.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(entry.title, fontWeight = FontWeight.SemiBold)
+                                    Text(entry.module, style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.secondary)
+                                    entry.dueAtMillis?.let { due ->
+                                        Text(PersianDateFormatter.format(due, "EEEE، d MMMM"),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                                TextButton(onClick = { selectedTab = 3 }) { Text("مشاهده") }
+                            }
+                        }
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Event, contentDescription = null,
@@ -575,6 +599,7 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
     val debt by database.obligationDao().observeOpenDebtTotal().collectAsState(initial = 0L)
     val receivable by database.obligationDao().observeOpenReceivableTotal().collectAsState(initial = 0L)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var showForm by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var counterparty by remember { mutableStateOf("") }
@@ -595,6 +620,10 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
             MiniMoneyCard("طلب باز", receivable, Color(0xFF16734A), Modifier.weight(1f))
         }
         items.forEach { item ->
+            val paymentHistory by database.obligationPaymentDao()
+                .observeForObligation(item.id).collectAsState(initial = emptyList())
+            val paidAmount = paymentHistory.sumOf { it.amountToman }
+            val outstanding = (item.amountToman - paidAmount).coerceAtLeast(0L)
             Card(shape = RoundedCornerShape(14.dp)) {
                 Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -605,17 +634,28 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
                             color = MaterialTheme.colorScheme.secondary)
                         Text(item.amountToman.toPersianDigits().formatThousands() + " تومان",
                             fontWeight = FontWeight.Bold)
+                        Text(
+                            "پرداخت‌شده: ${paidAmount.toPersianDigits().formatThousands()} • مانده: ${outstanding.toPersianDigits().formatThousands()} تومان",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        paymentHistory.take(3).forEach { payment ->
+                            Text(
+                                "پرداخت ${PersianDateFormatter.format(payment.paidAtMillis)}: ${payment.amountToman.toPersianDigits().formatThousands()} تومان" +
+                                    if (payment.note.isBlank()) "" else " • ${payment.note}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
                     }
                     if (!item.isSettled) {
                         TextButton(onClick = { paymentFor = item; paymentAmount = "" }) { Text("ثبت پرداخت") }
                         TextButton(onClick = {
                             scope.launch(Dispatchers.IO) {
-                                val paid = database.obligationPaymentDao().totalPaid(item.id)
-                                val remaining = (item.amountToman - paid).coerceAtLeast(0L)
-                                database.obligationPaymentDao().insert(ObligationPaymentEntity(
-                                    obligationId = item.id, amountToman = remaining, note = "تسویه کامل"
-                                ))
-                                database.obligationDao().update(item.copy(isSettled = true))
+                                val settled = database.settleObligation(item.id)
+                                if (!settled) withContext(Dispatchers.Main) {
+                                    Toast.makeText(context, "این مورد قبلاً تسویه شده یا مانده‌ای ندارد.", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }) { Text("تسویه کامل") }
                     }
@@ -644,13 +684,13 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
                 Button(enabled = (paymentAmount.toLongOrNull() ?: 0L) > 0L, onClick = {
                     val entered = paymentAmount.toLong()
                     scope.launch(Dispatchers.IO) {
-                        val alreadyPaid = database.obligationPaymentDao().totalPaid(target.id)
-                        val remaining = (target.amountToman - alreadyPaid).coerceAtLeast(0L)
-                        if (entered <= remaining) {
-                            database.obligationPaymentDao().insert(ObligationPaymentEntity(
-                                obligationId = target.id, amountToman = entered
-                            ))
-                            if (entered == remaining) database.obligationDao().update(target.copy(isSettled = true))
+                        val recorded = database.recordPayment(target.id, entered)
+                        if (!recorded) withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                context,
+                                "مبلغ پرداخت از مانده بیشتر است یا مورد قبلاً تسویه شده.",
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
                     paymentFor = null
