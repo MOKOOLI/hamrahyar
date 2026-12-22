@@ -3,6 +3,8 @@ package ir.hamrahyar.app.reminders
 import android.content.Context
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
@@ -37,7 +39,24 @@ object ReminderScheduler {
         )
     }
 
+    fun scheduleRecurring(context: Context, reminderId: Long, title: String, firstDueAtMillis: Long, intervalDays: Int) {
+        val delay = (firstDueAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+        val data = Data.Builder()
+            .putString(ReminderWorker.KEY_TITLE, title)
+            .putString(ReminderWorker.KEY_MESSAGE, "یادآوری دوره‌ای همراه‌یار")
+            .putInt(ReminderWorker.KEY_NOTIFICATION_ID, (reminderId % Int.MAX_VALUE).toInt())
+            .build()
+        val request = PeriodicWorkRequestBuilder<ReminderWorker>(intervalDays.toLong(), TimeUnit.DAYS)
+            .setInputData(data)
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            "recurring-reminder-$reminderId", ExistingPeriodicWorkPolicy.UPDATE, request
+        )
+    }
+
     fun cancel(context: Context, taskId: Long) {
         WorkManager.getInstance(context).cancelUniqueWork("task-reminder-$taskId")
+        WorkManager.getInstance(context).cancelUniquePeriodicWork("recurring-reminder-$taskId")
     }
 }

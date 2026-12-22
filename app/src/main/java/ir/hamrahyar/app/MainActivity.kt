@@ -704,6 +704,8 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
     }
 }
 
+private const val LIFE_REMINDER_BASE = 1_000_000_000L
+
 @Composable
 private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier) {
     val modules = listOf("اسناد و مدارک", "فهرست خرید", "خانه و خانواده", "خودرو",
@@ -717,6 +719,8 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     var details by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var dueAt by remember { mutableStateOf<Long?>(null) }
+    var repeatIntervalDays by remember { mutableStateOf<Int?>(null) }
+    var repeatMenuExpanded by remember { mutableStateOf(false) }
     val exportBackup = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
@@ -772,7 +776,15 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(entry.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 Checkbox(checked = entry.isDone, onCheckedChange = { checked ->
-                                    scope.launch(Dispatchers.IO) { database.lifeEntryDao().update(entry.copy(isDone = checked)) }
+                                    scope.launch(Dispatchers.IO) {
+                                        database.lifeEntryDao().update(entry.copy(isDone = checked))
+                                        val reminderId = LIFE_REMINDER_BASE + entry.id
+                                        if (checked) ReminderScheduler.cancel(context, reminderId)
+                                        else entry.dueAtMillis?.let { due ->
+                                            if (entry.repeatIntervalDays != null) ReminderScheduler.scheduleRecurring(context, reminderId, entry.title, due, entry.repeatIntervalDays)
+                                            else ReminderScheduler.schedule(context, reminderId, entry.title, due)
+                                        }
+                                    }
                                 })
                             }
                             if (entry.details.isNotBlank()) Text(entry.details, style = MaterialTheme.typography.bodySmall)
@@ -781,7 +793,10 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                                 color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
                             Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
                                 TextButton(onClick = {
-                                    scope.launch(Dispatchers.IO) { database.lifeEntryDao().delete(entry.id) }
+                                    scope.launch(Dispatchers.IO) {
+                            ReminderScheduler.cancel(context, LIFE_REMINDER_BASE + entry.id)
+                            database.lifeEntryDao().delete(entry.id)
+                        }
                                 }) { Text("حذف") }
                             }
                         }
@@ -811,14 +826,35 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text(dueAt?.let { "سررسید: " + PersianDateFormatter.format(it) } ?: "تعیین تاریخ اختیاری")
                     }
+                    if (selectedModule == "قبض‌ها و پرداخت‌های دوره‌ای") {
+                        OutlinedButton(onClick = { repeatMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("تکرار: " + when (repeatIntervalDays) { 30 -> "ماهانه (۳۰ روز)" ; 365 -> "سالانه (۳۶۵ روز)" ; else -> "بدون تکرار" })
+                        }
+                        DropdownMenu(expanded = repeatMenuExpanded, onDismissRequest = { repeatMenuExpanded = false }) {
+                            listOf(null to "بدون تکرار", 30 to "ماهانه (۳۰ روز)", 365 to "سالانه (۳۶۵ روز)").forEach { (days, label) ->
+                                DropdownMenuItem(text = { Text(label) }, onClick = {
+                                    repeatIntervalDays = days
+                                    repeatMenuExpanded = false
+                                })
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
                 Button(enabled = title.isNotBlank(), onClick = {
                     val entry = LifeEntryEntity(module = selectedModule, title = title.trim(),
-                        details = details.trim(), amountToman = amount.toLongOrNull(), dueAtMillis = dueAt)
-                    scope.launch(Dispatchers.IO) { database.lifeEntryDao().insert(entry) }
-                    title = ""; details = ""; amount = ""; dueAt = null; showForm = false
+                        details = details.trim(), amountToman = amount.toLongOrNull(), dueAtMillis = dueAt,
+                        repeatIntervalDays = if (selectedModule == "قبض‌ها و پرداخت‌های دوره‌ای") repeatIntervalDays else null)
+                    scope.launch(Dispatchers.IO) {
+                        val id = database.lifeEntryDao().insert(entry)
+                        dueAt?.let { due ->
+                            val reminderId = LIFE_REMINDER_BASE + id
+                            if (entry.repeatIntervalDays != null) ReminderScheduler.scheduleRecurring(context, reminderId, entry.title, due, entry.repeatIntervalDays)
+                            else ReminderScheduler.schedule(context, reminderId, entry.title, due)
+                        }
+                    }
+                    title = ""; details = ""; amount = ""; dueAt = null; repeatIntervalDays = null; showForm = false
                 }) { Text("ذخیره") }
             },
             dismissButton = { TextButton(onClick = { showForm = false }) { Text("انصراف") } })

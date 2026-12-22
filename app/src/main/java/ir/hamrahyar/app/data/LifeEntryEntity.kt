@@ -12,5 +12,6 @@ data class LifeEntryEntity(
     val amountToman: Long? = null,
     val dueAtMillis: Long? = null,
     val isDone: Boolean = false,
+    val repeatIntervalDays: Int? = null,
     val createdAtMillis: Long = System.currentTimeMillis()
 )
