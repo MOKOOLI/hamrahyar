@@ -48,7 +48,10 @@ object ReminderScheduler {
         message: String = "یادآوری دوره‌ای همراه‌یار"
     ) {
         val rule = PersianRepeatRule.fromIntervalDays(intervalDays)
-        enqueueRecurringOccurrence(context, reminderId, title, firstDueAtMillis, rule, message)
+        val (anchorDay, anchorMonth) = PersianRecurrence.persianDateParts(firstDueAtMillis)
+        enqueueRecurringOccurrence(
+            context, reminderId, title, firstDueAtMillis, rule, message, anchorDay, anchorMonth
+        )
     }
 
     internal fun scheduleNextRecurring(
@@ -57,12 +60,17 @@ object ReminderScheduler {
         title: String,
         currentDueAtMillis: Long,
         rule: PersianRepeatRule,
-        message: String
+        message: String,
+        anchorDay: Int,
+        anchorMonth: Int
     ) {
         val nextDue = PersianRecurrence.nextOccurrenceAfter(
-            currentDueAtMillis, rule, System.currentTimeMillis()
+            currentDueAtMillis, rule, System.currentTimeMillis(),
+            anchorDay = anchorDay, anchorMonth = anchorMonth
         )
-        enqueueRecurringOccurrence(context, reminderId, title, nextDue, rule, message)
+        enqueueRecurringOccurrence(
+            context, reminderId, title, nextDue, rule, message, anchorDay, anchorMonth
+        )
     }
 
     private fun enqueueRecurringOccurrence(
@@ -71,7 +79,9 @@ object ReminderScheduler {
         title: String,
         dueAtMillis: Long,
         rule: PersianRepeatRule,
-        message: String
+        message: String,
+        anchorDay: Int,
+        anchorMonth: Int
     ) {
         val delay = (dueAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
         val tag = "recurring-reminder-$reminderId"
@@ -82,6 +92,8 @@ object ReminderScheduler {
             .putString(KEY_REPEAT_RULE, rule.key)
             .putLong(KEY_NEXT_DUE_AT, dueAtMillis)
             .putLong(KEY_REMINDER_ID, reminderId)
+            .putInt(KEY_ANCHOR_DAY, anchorDay)
+            .putInt(KEY_ANCHOR_MONTH, anchorMonth)
             .build()
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInputData(data)
@@ -105,4 +117,6 @@ object ReminderScheduler {
     const val KEY_REPEAT_RULE = "repeat_rule"
     const val KEY_NEXT_DUE_AT = "next_due_at"
     const val KEY_REMINDER_ID = "reminder_id"
+    const val KEY_ANCHOR_DAY = "anchor_day"
+    const val KEY_ANCHOR_MONTH = "anchor_month"
 }
