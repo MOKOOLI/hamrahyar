@@ -73,7 +73,7 @@ object DatabaseBackup {
         }
     }
 
-    private fun validateBackup(file: File) {
+    internal fun validateBackup(file: File) {
         require(file.isFile && file.length() >= 100L) {
             "فایل پشتیبان ناقص یا خالی است."
         }
