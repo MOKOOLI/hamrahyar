@@ -8,5 +8,8 @@ data class TaskEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
     val isDone: Boolean = false,
+    val category: String = "شخصی",
+    val priority: Int = 2,
+    val dueAtMillis: Long? = null,
     val createdAt: Long = System.currentTimeMillis()
 )
