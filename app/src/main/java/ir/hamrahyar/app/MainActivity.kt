@@ -1,8 +1,14 @@
 package ir.hamrahyar.app
 
+import android.Manifest
+import android.app.DatePickerDialog
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
@@ -23,9 +28,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -41,16 +49,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import ir.hamrahyar.app.calendar.PersianDateFormatter
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import ir.hamrahyar.app.data.TaskEntity
+import ir.hamrahyar.app.reminders.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,10 +80,37 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun HamrahYarApp(database: HamrahYarDatabase) {
+    val context = LocalContext.current
     val tasks by database.taskDao().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
     var newTitle by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("شخصی") }
+    var selectedPriority by remember { mutableStateOf(2) }
+    var dueAtMillis by remember { mutableStateOf<Long?>(null) }
+    var pendingReminder by remember { mutableStateOf<Pair<Long, String>?>(null) }
+
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val pending = pendingReminder
+        if (granted && pending != null) {
+            ReminderScheduler.schedule(context, pending.first, pending.second, pending.first.let { dueAtMillis ?: it })
+        }
+        pendingReminder = null
+    }
+
+    fun scheduleReminder(taskId: Long, title: String, due: Long) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingReminder = taskId to title
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            ReminderScheduler.schedule(context, taskId, title, due)
+        }
+    }
 
     MaterialTheme(
         colorScheme = lightColorScheme(
@@ -124,10 +163,15 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                 scope.launch(Dispatchers.IO) {
                                     database.taskDao().update(task.copy(isDone = !task.isDone))
                                 }
+                                if (!task.isDone) ReminderScheduler.cancel(context, task.id)
+                                else task.dueAtMillis?.let {
+                                    scheduleReminder(task.id, task.title, it)
+                                }
                             }, onDelete = {
                                 scope.launch(Dispatchers.IO) {
                                     database.taskDao().delete(task.id)
                                 }
+                                ReminderScheduler.cancel(context, task.id)
                             })
                         }
                     }
@@ -140,33 +184,107 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 onDismissRequest = { showAddDialog = false },
                 title = { Text("ثبت کار جدید") },
                 text = {
-                    OutlinedTextField(
-                        value = newTitle,
-                        onValueChange = { newTitle = it },
-                        label = { Text("چه کاری را نباید فراموش کنی؟") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = newTitle,
+                            onValueChange = { newTitle = it },
+                            label = { Text("عنوان کار") },
+                            singleLine = true
+                        )
+                        CategoryPicker(selectedCategory) { selectedCategory = it }
+                        PriorityPicker(selectedPriority) { selectedPriority = it }
+                        OutlinedButton(onClick = {
+                            val now = Calendar.getInstance()
+                            DatePickerDialog(
+                                context,
+                                { _, year, month, day ->
+                                    val due = Calendar.getInstance().apply {
+                                        set(year, month, day, 9, 0, 0)
+                                        set(Calendar.MILLISECOND, 0)
+                                    }.timeInMillis
+                                    dueAtMillis = due
+                                },
+                                now.get(Calendar.YEAR),
+                                now.get(Calendar.MONTH),
+                                now.get(Calendar.DAY_OF_MONTH)
+                            ).apply { datePicker.minDate = System.currentTimeMillis() }.show()
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(dueAtMillis?.let { "موعد: ${PersianDateFormatter.format(it)}" }
+                                ?: "افزودن موعد و یادآوری")
+                        }
+                    }
                 },
                 confirmButton = {
                     Button(enabled = newTitle.isNotBlank(), onClick = {
                         val title = newTitle.trim()
+                        val category = selectedCategory
+                        val priority = selectedPriority
+                        val due = dueAtMillis
                         scope.launch {
-                            withContext(Dispatchers.IO) {
-                                database.taskDao().insert(TaskEntity(title = title))
+                            val id = withContext(Dispatchers.IO) {
+                                database.taskDao().insert(
+                                    TaskEntity(
+                                        title = title,
+                                        category = category,
+                                        priority = priority,
+                                        dueAtMillis = due
+                                    )
+                                )
                             }
+                            if (due != null) scheduleReminder(id, title, due)
                         }
                         newTitle = ""
+                        selectedCategory = "شخصی"
+                        selectedPriority = 2
+                        dueAtMillis = null
                         showAddDialog = false
-                    }) { Text("ثبت") }
+                    }) { Text("ثبت کار") }
                 },
                 dismissButton = {
                     TextButton(onClick = {
                         newTitle = ""
+                        dueAtMillis = null
                         showAddDialog = false
                     }) { Text("انصراف") }
                 }
             )
+        }
+    }
+}
+
+@Composable
+private fun CategoryPicker(value: String, onSelected: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("دسته‌بندی: $value")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            listOf("شخصی", "خانه", "کار", "تحصیل", "سلامت", "مالی", "خرید", "خانواده").forEach {
+                DropdownMenuItem(text = { Text(it) }, onClick = {
+                    onSelected(it)
+                    expanded = false
+                })
+            }
+        }
+    }
+}
+
+@Composable
+private fun PriorityPicker(value: Int, onSelected: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val label = when (value) { 3 -> "زیاد"; 1 -> "کم"; else -> "معمولی" }
+    Column {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("اولویت: $label")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            listOf(3 to "زیاد", 2 to "معمولی", 1 to "کم").forEach { (level, name) ->
+                DropdownMenuItem(text = { Text(name) }, onClick = {
+                    onSelected(level)
+                    expanded = false
+                })
+            }
         }
     }
 }
@@ -187,17 +305,24 @@ private fun SummaryCard(title: String, value: String, modifier: Modifier = Modif
 private fun TaskRow(task: TaskEntity, onToggle: () -> Unit, onDelete: () -> Unit) {
     Card(shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = task.isDone, onCheckedChange = { onToggle() })
-            Text(task.title, modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (task.isDone) MaterialTheme.colorScheme.secondary
-                else MaterialTheme.colorScheme.onSurface)
-            Icon(if (task.isDone) Icons.Default.CheckCircle else Icons.Default.Notifications,
-                contentDescription = if (task.isDone) "انجام‌شده" else "در انتظار",
-                tint = MaterialTheme.colorScheme.primary)
-            TextButton(onClick = onDelete) { Text("حذف") }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = task.isDone, onCheckedChange = { onToggle() })
+                Text(task.title, modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (task.isDone) MaterialTheme.colorScheme.secondary
+                    else MaterialTheme.colorScheme.onSurface)
+                Icon(if (task.isDone) Icons.Default.CheckCircle else Icons.Default.Notifications,
+                    contentDescription = if (task.isDone) "انجام‌شده" else "در انتظار",
+                    tint = MaterialTheme.colorScheme.primary)
+                TextButton(onClick = onDelete) { Text("حذف") }
+            }
+            Text(
+                "${task.category} • اولویت ${when (task.priority) { 3 -> "زیاد"; 1 -> "کم"; else -> "معمولی" }}${task.dueAtMillis?.let { " • ${PersianDateFormatter.format(it)}" } ?: ""}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.padding(start = 52.dp, bottom = 4.dp)
+            )
         }
     }
 }
