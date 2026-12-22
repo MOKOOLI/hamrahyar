@@ -924,7 +924,7 @@ private fun BudgetProgressCard(budget: BudgetEntity, database: HamrahYarDatabase
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(budget.category, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text("${percentage.toPersianDigits()}٪",
+                Text("${percentage.toLong().toPersianDigits()}٪",
                     style = MaterialTheme.typography.labelMedium)
             }
             LinearProgressIndicator(progress = ratio, modifier = Modifier.fillMaxWidth())
