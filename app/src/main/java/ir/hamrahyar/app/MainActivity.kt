@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.res.Configuration
 import android.app.DatePickerDialog
+import android.app.Activity
+import android.widget.Toast
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -64,6 +66,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import ir.hamrahyar.app.calendar.PersianDateFormatter
+import ir.hamrahyar.app.data.DatabaseBackup
 import ir.hamrahyar.app.data.BudgetEntity
 import ir.hamrahyar.app.data.ExpenseEntity
 import ir.hamrahyar.app.data.HamrahYarDatabase
@@ -711,11 +714,38 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     var details by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var dueAt by remember { mutableStateOf<Long?>(null) }
+    val exportBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { withContext(Dispatchers.IO) { DatabaseBackup.export(context, database, uri) } }
+                .onSuccess { Toast.makeText(context, "نسخه پشتیبان ذخیره شد.", Toast.LENGTH_LONG).show() }
+                .onFailure { Toast.makeText(context, "خطا در پشتیبان‌گیری: ${it.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
+    val importBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { withContext(Dispatchers.IO) { DatabaseBackup.restore(context, database, uri) } }
+                .onSuccess {
+                    Toast.makeText(context, "بازیابی انجام شد؛ برنامه دوباره باز می‌شود.", Toast.LENGTH_LONG).show()
+                    (context as? Activity)?.recreate()
+                }
+                .onFailure { Toast.makeText(context, "بازیابی انجام نشد: ${it.message}", Toast.LENGTH_LONG).show() }
+        }
+    }
 
     Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("همه امور زندگی در یک جا", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("اطلاعات این بخش روی همین دستگاه نگهداری می‌شود.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { exportBackup.launch("hamrahyar-backup.db") }) { Text("پشتیبان‌گیری") }
+            OutlinedButton(onClick = { importBackup.launch(arrayOf("application/octet-stream", "application/vnd.sqlite3", "*/*")) }) {
+                Text("بازیابی اطلاعات")
+            }
+        }
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(modules) { module ->
                 androidx.compose.material3.FilterChip(selected = selectedModule == module,
