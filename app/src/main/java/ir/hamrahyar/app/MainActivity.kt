@@ -152,7 +152,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 Text("همراه‌یار", style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary)
                 if (selectedTab == 1) {
-                    FinanceScreen(database)
+                    FinanceScreen(database, Modifier.weight(1f))
                 } else {
                 Text("سلام! امروز چه کارهایی داری؟",
                     style = MaterialTheme.typography.headlineSmall,
@@ -274,47 +274,60 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
 
 
 @Composable
-private fun FinanceScreen(database: HamrahYarDatabase) {
-    val expenses by database.expenseDao().observeAll().collectAsState(initial = emptyList())
-    val total by database.expenseDao().observeTotalToman().collectAsState(initial = 0L)
+private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier) {
+    val transactions by database.expenseDao().observeAll().collectAsState(initial = emptyList())
+    val expenses by database.expenseDao().observeTotalExpensesToman().collectAsState(initial = 0L)
+    val income by database.expenseDao().observeTotalIncomeToman().collectAsState(initial = 0L)
     val scope = rememberCoroutineScope()
     var showDialog by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("خوراک") }
+    var transactionType by remember { mutableStateOf("هزینه") }
+    var typeMenuExpanded by remember { mutableStateOf(false) }
+    val balance = income - expenses
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("مدیریت مالی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Card(shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)) {
-            Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                Text("مجموع هزینه‌های ثبت‌شده", color = Color.White)
-                Text("${total.toPersianDigits().formatThousands()} تومان",
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("مانده خالص ثبت‌شده", color = Color.White)
+                Text("${balance.toPersianDigits().formatThousands()} تومان",
                     style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.Bold)
             }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            MiniMoneyCard("درآمد", income, Color(0xFF16734A), Modifier.weight(1f))
+            MiniMoneyCard("هزینه", expenses, Color(0xFFB54735), Modifier.weight(1f))
+        }
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Text("هزینه‌های اخیر", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Button(onClick = { showDialog = true }) { Text("ثبت هزینه") }
+            Text("تراکنش‌ها", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Button(onClick = { showDialog = true }) { Text("ثبت تراکنش") }
         }
-        if (expenses.isEmpty()) {
+        if (transactions.isEmpty()) {
             Card(shape = RoundedCornerShape(18.dp)) {
-                Text("هنوز هزینه‌ای ثبت نشده است.", modifier = Modifier.padding(18.dp))
+                Text("هنوز درآمد یا هزینه‌ای ثبت نشده است.", modifier = Modifier.padding(18.dp))
             }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(expenses, key = { it.id }) { expense ->
+            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(transactions, key = { it.id }) { item ->
                     Card(shape = RoundedCornerShape(16.dp)) {
-                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(expense.title, fontWeight = FontWeight.SemiBold)
-                                Text(expense.category, style = MaterialTheme.typography.bodySmall,
+                                Text(item.title, fontWeight = FontWeight.SemiBold)
+                                Text("${item.transactionType} • ${item.category}",
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.secondary)
                             }
-                            Text("${expense.amountToman.toPersianDigits().formatThousands()} تومان", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "${if (item.transactionType == "درآمد") "+" else "−"}${item.amountToman.toPersianDigits().formatThousands()}",
+                                fontWeight = FontWeight.Bold,
+                                color = if (item.transactionType == "درآمد") Color(0xFF16734A) else Color(0xFFB54735)
+                            )
                             TextButton(onClick = {
-                                scope.launch(Dispatchers.IO) { database.expenseDao().delete(expense.id) }
+                                scope.launch(Dispatchers.IO) { database.expenseDao().delete(item.id) }
                             }) { Text("حذف") }
                         }
                     }
@@ -322,28 +335,65 @@ private fun FinanceScreen(database: HamrahYarDatabase) {
             }
         }
     }
+
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text("ثبت هزینه") },
+            title = { Text("ثبت تراکنش") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { typeMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("نوع تراکنش: $transactionType")
+                    }
+                    DropdownMenu(expanded = typeMenuExpanded, onDismissRequest = { typeMenuExpanded = false }) {
+                        listOf("درآمد", "هزینه").forEach { kind ->
+                            DropdownMenuItem(text = { Text(kind) }, onClick = {
+                                transactionType = kind
+                                typeMenuExpanded = false
+                            })
+                        }
+                    }
                     OutlinedTextField(value = title, onValueChange = { title = it },
-                        label = { Text("عنوان هزینه") }, singleLine = true)
-                    OutlinedTextField(value = amount, onValueChange = { amount = it.filter { ch -> ch in '0'..'9' } },
-                        label = { Text("مبلغ به تومان") }, singleLine = true)
+                        label = { Text("عنوان تراکنش") }, singleLine = true)
+                    OutlinedTextField(value = amount, onValueChange = { value ->
+                        amount = value.filter { ch -> ch in '0'..'9' }
+                    }, label = { Text("مبلغ به تومان") }, singleLine = true)
                     CategoryPicker(category) { category = it }
                 }
             },
             confirmButton = {
                 Button(enabled = title.isNotBlank() && (amount.toLongOrNull() ?: 0L) > 0L, onClick = {
-                    val item = ExpenseEntity(title = title.trim(), amountToman = amount.toLong(), category = category)
+                    val item = ExpenseEntity(
+                        title = title.trim(),
+                        amountToman = amount.toLong(),
+                        category = category,
+                        transactionType = transactionType
+                    )
                     scope.launch(Dispatchers.IO) { database.expenseDao().insert(item) }
-                    title = ""; amount = ""; category = "خوراک"; showDialog = false
-                }) { Text("ذخیره هزینه") }
+                    title = ""
+                    amount = ""
+                    category = "خوراک"
+                    transactionType = "هزینه"
+                    showDialog = false
+                }) { Text("ذخیره") }
             },
-            dismissButton = { TextButton(onClick = { showDialog = false }) { Text("انصراف") } }
+            dismissButton = {
+                TextButton(onClick = { showDialog = false }) { Text("انصراف") }
+            }
         )
+    }
+}
+
+@Composable
+private fun MiniMoneyCard(title: String, amount: Long, tint: Color, modifier: Modifier = Modifier) {
+    Card(modifier = modifier, shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = tint, style = MaterialTheme.typography.bodySmall)
+            Text("${amount.toPersianDigits().formatThousands()}",
+                fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            Text("تومان", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.secondary)
+        }
     }
 }
 
