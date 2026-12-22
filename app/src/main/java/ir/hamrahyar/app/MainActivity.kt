@@ -332,6 +332,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     val budgets by database.budgetDao().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showDialog by remember { mutableStateOf(false) }
+    var editingTransactionId by remember { mutableStateOf<Long?>(null) }
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("خوراک") }
@@ -395,6 +396,14 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                                 color = if (item.transactionType == "درآمد") Color(0xFF16734A) else Color(0xFFB54735)
                             )
                             TextButton(onClick = {
+                                editingTransactionId = item.id
+                                title = item.title
+                                amount = item.amountToman.toString()
+                                category = item.category
+                                transactionType = item.transactionType
+                                showDialog = true
+                            }) { Text("ویرایش") }
+                            TextButton(onClick = {
                                 scope.launch(Dispatchers.IO) { database.expenseDao().delete(item.id) }
                             }) { Text("حذف") }
                         }
@@ -436,7 +445,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     if (showDialog) {
         AlertDialog(
             onDismissRequest = { showDialog = false },
-            title = { Text("ثبت تراکنش") },
+            title = { Text(if (editingTransactionId == null) "ثبت تراکنش" else "ویرایش تراکنش") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { typeMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
@@ -461,12 +470,17 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
             confirmButton = {
                 Button(enabled = title.isNotBlank() && (amount.toLongOrNull() ?: 0L) > 0L, onClick = {
                     val item = ExpenseEntity(
+                        id = editingTransactionId ?: 0L,
                         title = title.trim(),
                         amountToman = amount.toLong(),
                         category = category,
                         transactionType = transactionType
                     )
-                    scope.launch(Dispatchers.IO) { database.expenseDao().insert(item) }
+                    scope.launch(Dispatchers.IO) {
+                        if (editingTransactionId == null) database.expenseDao().insert(item)
+                        else database.expenseDao().update(item)
+                    }
+                    editingTransactionId = null
                     title = ""
                     amount = ""
                     category = "خوراک"
@@ -475,7 +489,14 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                 }) { Text("ذخیره") }
             },
             dismissButton = {
-                TextButton(onClick = { showDialog = false }) { Text("انصراف") }
+                TextButton(onClick = {
+                    editingTransactionId = null
+                    title = ""
+                    amount = ""
+                    category = "خوراک"
+                    transactionType = "هزینه"
+                    showDialog = false
+                }) { Text("انصراف") }
             }
         )
     }
