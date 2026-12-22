@@ -18,12 +18,13 @@ object ReminderScheduler {
         context: Context,
         taskId: Long,
         title: String,
-        dueAtMillis: Long
+        dueAtMillis: Long,
+        message: String = "زمان انجام این کار رسیده است."
     ) {
         val delay = (dueAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
         val data = Data.Builder()
             .putString(ReminderWorker.KEY_TITLE, title)
-            .putString(ReminderWorker.KEY_MESSAGE, "زمان انجام این کار رسیده است.")
+            .putString(ReminderWorker.KEY_MESSAGE, message)
             .putInt(ReminderWorker.KEY_NOTIFICATION_ID, (taskId % Int.MAX_VALUE).toInt())
             .build()
 
@@ -39,11 +40,11 @@ object ReminderScheduler {
         )
     }
 
-    fun scheduleRecurring(context: Context, reminderId: Long, title: String, firstDueAtMillis: Long, intervalDays: Int) {
+    fun scheduleRecurring(context: Context, reminderId: Long, title: String, firstDueAtMillis: Long, intervalDays: Int, message: String = "یادآوری دوره‌ای همراه‌یار") {
         val delay = (firstDueAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
         val data = Data.Builder()
             .putString(ReminderWorker.KEY_TITLE, title)
-            .putString(ReminderWorker.KEY_MESSAGE, "یادآوری دوره‌ای همراه‌یار")
+            .putString(ReminderWorker.KEY_MESSAGE, message)
             .putInt(ReminderWorker.KEY_NOTIFICATION_ID, (reminderId % Int.MAX_VALUE).toInt())
             .build()
         val request = PeriodicWorkRequestBuilder<ReminderWorker>(intervalDays.toLong(), TimeUnit.DAYS)
