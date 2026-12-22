@@ -57,6 +57,6 @@ object ReminderScheduler {
 
     fun cancel(context: Context, taskId: Long) {
         WorkManager.getInstance(context).cancelUniqueWork("task-reminder-$taskId")
-        WorkManager.getInstance(context).cancelUniquePeriodicWork("recurring-reminder-$taskId")
+        WorkManager.getInstance(context).cancelUniqueWork("recurring-reminder-$taskId")
     }
 }

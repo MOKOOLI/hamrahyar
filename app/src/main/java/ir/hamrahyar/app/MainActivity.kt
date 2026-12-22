@@ -903,7 +903,7 @@ private fun BudgetProgressCard(budget: BudgetEntity, database: HamrahYarDatabase
 
 private fun persianMonthRangeMillis(): Pair<Long, Long> {
     val calendar = android.icu.util.Calendar.getInstance(
-        java.util.TimeZone.getDefault(),
+        android.icu.util.TimeZone.getDefault(),
         android.icu.util.ULocale("fa_IR@calendar=persian")
     )
     calendar.set(android.icu.util.Calendar.DAY_OF_MONTH, 1)
