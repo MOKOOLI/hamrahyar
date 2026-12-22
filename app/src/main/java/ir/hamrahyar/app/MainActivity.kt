@@ -578,6 +578,8 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
     var amount by remember { mutableStateOf("") }
     var kind by remember { mutableStateOf("بدهی") }
     var kindExpanded by remember { mutableStateOf(false) }
+    var paymentFor by remember { mutableStateOf<ObligationEntity?>(null) }
+    var paymentAmount by remember { mutableStateOf("") }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -602,11 +604,17 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
                             fontWeight = FontWeight.Bold)
                     }
                     if (!item.isSettled) {
+                        TextButton(onClick = { paymentFor = item; paymentAmount = "" }) { Text("ثبت پرداخت") }
                         TextButton(onClick = {
                             scope.launch(Dispatchers.IO) {
+                                val paid = database.obligationPaymentDao().totalPaid(item.id)
+                                val remaining = (item.amountToman - paid).coerceAtLeast(0L)
+                                database.obligationPaymentDao().insert(ObligationPaymentEntity(
+                                    obligationId = item.id, amountToman = remaining, note = "تسویه کامل"
+                                ))
                                 database.obligationDao().update(item.copy(isSettled = true))
                             }
-                        }) { Text("تسویه") }
+                        }) { Text("تسویه کامل") }
                     }
                     TextButton(onClick = {
                         scope.launch(Dispatchers.IO) { database.obligationDao().delete(item.id) }
@@ -614,6 +622,36 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
                 }
             }
         }
+    }
+
+    if (paymentFor != null) {
+        val target = paymentFor!!
+        AlertDialog(
+            onDismissRequest = { paymentFor = null },
+            title = { Text("ثبت پرداخت برای " + target.title) },
+            text = {
+                OutlinedTextField(value = paymentAmount, onValueChange = {
+                    paymentAmount = it.normalizeDigits().filter { ch -> ch in '0'..'9' }
+                }, label = { Text("مبلغ پرداخت‌شده به تومان") }, singleLine = true)
+            },
+            confirmButton = {
+                Button(enabled = (paymentAmount.toLongOrNull() ?: 0L) > 0L, onClick = {
+                    val entered = paymentAmount.toLong()
+                    scope.launch(Dispatchers.IO) {
+                        val alreadyPaid = database.obligationPaymentDao().totalPaid(target.id)
+                        val remaining = (target.amountToman - alreadyPaid).coerceAtLeast(0L)
+                        if (entered <= remaining) {
+                            database.obligationPaymentDao().insert(ObligationPaymentEntity(
+                                obligationId = target.id, amountToman = entered
+                            ))
+                            if (entered == remaining) database.obligationDao().update(target.copy(isSettled = true))
+                        }
+                    }
+                    paymentFor = null
+                }) { Text("ثبت پرداخت") }
+            },
+            dismissButton = { TextButton(onClick = { paymentFor = null }) { Text("انصراف") } }
+        )
     }
 
     if (showForm) {
