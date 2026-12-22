@@ -16,6 +16,9 @@ interface ExpenseDao {
     @Query("SELECT COALESCE(SUM(amountToman), 0) FROM expenses WHERE transactionType = 'درآمد'")
     fun observeTotalIncomeToman(): Flow<Long>
 
+    @Query("SELECT COALESCE(SUM(amountToman), 0) FROM expenses WHERE transactionType = 'هزینه' AND category = :category AND spentAtMillis >= :fromMillis")
+    fun observeCategoryExpensesSince(category: String, fromMillis: Long): Flow<Long>
+
     @Insert
     suspend fun insert(expense: ExpenseEntity)
 
