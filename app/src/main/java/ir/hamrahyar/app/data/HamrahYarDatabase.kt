@@ -7,10 +7,11 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [TaskEntity::class, ExpenseEntity::class], version = 4, exportSchema = false)
+@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class], version = 5, exportSchema = false)
 abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun expenseDao(): ExpenseDao
+    abstract fun budgetDao(): BudgetDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -38,6 +39,16 @@ abstract class HamrahYarDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE expenses ADD COLUMN transactionType TEXT NOT NULL DEFAULT 'هزینه'")
             }
         }
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS budgets (
+                        category TEXT NOT NULL PRIMARY KEY,
+                        monthlyLimitToman INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
 
         @Volatile private var INSTANCE: HamrahYarDatabase? = null
 
@@ -47,7 +58,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
                     context.applicationContext,
                     HamrahYarDatabase::class.java,
                     "hamrahyar.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build().also { INSTANCE = it }
             }
     }
