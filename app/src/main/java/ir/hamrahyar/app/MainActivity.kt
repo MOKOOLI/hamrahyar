@@ -900,16 +900,17 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
             },
             confirmButton = {
                 Button(enabled = title.isNotBlank() && (repeatIntervalDays == null || dueAt != null), onClick = {
+                    val selectedReminderType = reminderType
                     val entry = LifeEntryEntity(module = selectedModule, title = title.trim(),
                         details = details.trim(), amountToman = amount.toLongOrNull(), dueAtMillis = dueAt,
                         repeatIntervalDays = if (selectedModule == "قبض‌ها و پرداخت‌های دوره‌ای") repeatIntervalDays else null,
-                        reminderType = reminderType.key)
+                        reminderType = selectedReminderType.key)
                     scope.launch(Dispatchers.IO) {
                         val id = database.lifeEntryDao().insert(entry)
                         dueAt?.let { due ->
                             val reminderId = LIFE_REMINDER_BASE + id
-                            if (entry.repeatIntervalDays != null) ReminderScheduler.scheduleRecurring(context, reminderId, entry.title, due, entry.repeatIntervalDays, reminderType.notificationMessage)
-                            else ReminderScheduler.schedule(context, reminderId, entry.title, due, reminderType.notificationMessage)
+                            if (entry.repeatIntervalDays != null) ReminderScheduler.scheduleRecurring(context, reminderId, entry.title, due, entry.repeatIntervalDays, selectedReminderType.notificationMessage)
+                            else ReminderScheduler.schedule(context, reminderId, entry.title, due, selectedReminderType.notificationMessage)
                         }
                     }
                     title = ""; details = ""; amount = ""; dueAt = null; repeatIntervalDays = null; reminderType = ReminderType.GENERAL; showForm = false
