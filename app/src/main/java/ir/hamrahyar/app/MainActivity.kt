@@ -88,14 +88,14 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     var selectedCategory by remember { mutableStateOf("شخصی") }
     var selectedPriority by remember { mutableStateOf(2) }
     var dueAtMillis by remember { mutableStateOf<Long?>(null) }
-    var pendingReminder by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var pendingReminder by remember { mutableStateOf<Triple<Long, String, Long>?>(null) }
 
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         val pending = pendingReminder
         if (granted && pending != null) {
-            ReminderScheduler.schedule(context, pending.first, pending.second, pending.first.let { dueAtMillis ?: it })
+            ReminderScheduler.schedule(context, pending.first, pending.second, pending.third)
         }
         pendingReminder = null
     }
@@ -105,7 +105,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            pendingReminder = taskId to title
+            pendingReminder = Triple(taskId, title, due)
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             ReminderScheduler.schedule(context, taskId, title, due)
