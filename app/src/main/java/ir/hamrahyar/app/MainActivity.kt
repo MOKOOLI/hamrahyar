@@ -454,7 +454,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                     CategoryPicker(budgetCategory) { budgetCategory = it }
                     OutlinedTextField(
                         value = budgetAmount,
-                        onValueChange = { value -> budgetAmount = value.filter { ch -> ch in '0'..'9' } },
+                        onValueChange = { value -> budgetAmount = value.normalizeDigits().filter { ch -> ch in '0'..'9' } },
                         label = { Text("سقف ماهانه به تومان") },
                         singleLine = true
                     )
@@ -501,7 +501,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                     OutlinedTextField(value = title, onValueChange = { title = it },
                         label = { Text("عنوان تراکنش") }, singleLine = true)
                     OutlinedTextField(value = amount, onValueChange = { value ->
-                        amount = value.filter { ch -> ch in '0'..'9' }
+                        amount = value.normalizeDigits().filter { ch -> ch in '0'..'9' }
                     }, label = { Text("مبلغ به تومان") }, singleLine = true)
                     CategoryPicker(category) { category = it }
                 }
@@ -584,6 +584,14 @@ private fun MiniMoneyCard(title: String, amount: Long, tint: Color, modifier: Mo
         }
     }
 }
+
+private fun String.normalizeDigits(): String = map { ch ->
+    when (ch) {
+        in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
+        in '٠'..'٩' -> ('0'.code + (ch.code - '٠'.code)).toChar()
+        else -> ch
+    }
+}.joinToString("")
 
 private fun String.toPersianDigits(): String {
     val digits = charArrayOf('۰','۱','۲','۳','۴','۵','۶','۷','۸','۹')
