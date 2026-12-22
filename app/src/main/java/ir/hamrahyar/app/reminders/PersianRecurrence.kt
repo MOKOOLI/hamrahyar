@@ -20,8 +20,7 @@ enum class PersianRepeatRule(val key: String) {
             else -> throw IllegalArgumentException("بازه تکرار پشتیبانی نمی‌شود: $days")
         }
 
-        fun fromKey(key: String?): PersianRepeatRule? =
-            entries.firstOrNull { it.key == key }
+        fun fromKey(key: String?): PersianRepeatRule? = entries.firstOrNull { it.key == key }
     }
 }
 
@@ -31,15 +30,17 @@ object PersianRecurrence {
             timeInMillis = timestampMillis
         }
 
-    /** Returns the next local-calendar occurrence, preserving wall-clock time and clamping month ends. */
+    /** Returns the next occurrence while retaining the original Persian month/day anchor. */
     fun nextOccurrence(
         referenceMillis: Long,
         rule: PersianRepeatRule,
-        timeZone: TimeZone = TimeZone.getDefault()
+        timeZone: TimeZone = TimeZone.getDefault(),
+        anchorDay: Int? = null,
+        anchorMonth: Int? = null
     ): Long {
         val value = calendar(referenceMillis, timeZone)
-        val originalDay = value.get(Calendar.DAY_OF_MONTH)
-        val originalMonth = value.get(Calendar.MONTH)
+        val day = anchorDay ?: value.get(Calendar.DAY_OF_MONTH)
+        val month = anchorMonth ?: value.get(Calendar.MONTH)
 
         when (rule) {
             PersianRepeatRule.DAILY -> value.add(Calendar.DAY_OF_MONTH, 1)
@@ -47,30 +48,37 @@ object PersianRecurrence {
             PersianRepeatRule.MONTHLY -> {
                 value.set(Calendar.DAY_OF_MONTH, 1)
                 value.add(Calendar.MONTH, 1)
-                value.set(Calendar.DAY_OF_MONTH, minOf(originalDay, value.getActualMaximum(Calendar.DAY_OF_MONTH)))
+                value.set(Calendar.DAY_OF_MONTH, minOf(day, value.getActualMaximum(Calendar.DAY_OF_MONTH)))
             }
             PersianRepeatRule.YEARLY -> {
                 value.set(Calendar.DAY_OF_MONTH, 1)
                 value.add(Calendar.YEAR, 1)
-                value.set(Calendar.MONTH, originalMonth)
+                value.set(Calendar.MONTH, month)
                 value.set(Calendar.DAY_OF_MONTH, 1)
-                value.set(Calendar.DAY_OF_MONTH, minOf(originalDay, value.getActualMaximum(Calendar.DAY_OF_MONTH)))
+                value.set(Calendar.DAY_OF_MONTH, minOf(day, value.getActualMaximum(Calendar.DAY_OF_MONTH)))
             }
         }
         return value.timeInMillis
     }
 
-    /** Skips missed occurrences and returns the first one strictly after [afterMillis]. */
+    /** Skips missed occurrences without losing the original anchor date. */
     fun nextOccurrenceAfter(
         referenceMillis: Long,
         rule: PersianRepeatRule,
         afterMillis: Long,
-        timeZone: TimeZone = TimeZone.getDefault()
+        timeZone: TimeZone = TimeZone.getDefault(),
+        anchorDay: Int? = null,
+        anchorMonth: Int? = null
     ): Long {
-        var next = nextOccurrence(referenceMillis, rule, timeZone)
+        var next = nextOccurrence(referenceMillis, rule, timeZone, anchorDay, anchorMonth)
         while (next <= afterMillis) {
-            next = nextOccurrence(next, rule, timeZone)
+            next = nextOccurrence(next, rule, timeZone, anchorDay, anchorMonth)
         }
         return next
+    }
+
+    fun persianDateParts(timestampMillis: Long, timeZone: TimeZone = TimeZone.getDefault()): Pair<Int, Int> {
+        val value = calendar(timestampMillis, timeZone)
+        return value.get(Calendar.DAY_OF_MONTH) to value.get(Calendar.MONTH)
     }
 }
