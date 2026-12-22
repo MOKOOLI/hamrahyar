@@ -11,10 +11,10 @@ interface ObligationDao {
     @Query("SELECT * FROM obligations ORDER BY isSettled ASC, dueAtMillis ASC, createdAtMillis DESC")
     fun observeAll(): Flow<List<ObligationEntity>>
 
-    @Query("SELECT COALESCE(SUM(amountToman), 0) FROM obligations WHERE kind = 'بدهی' AND isSettled = 0")
+    @Query("SELECT COALESCE(SUM(o.amountToman - COALESCE((SELECT SUM(p.amountToman) FROM obligation_payments p WHERE p.obligationId = o.id), 0)), 0) FROM obligations o WHERE o.kind = 'بدهی' AND o.isSettled = 0")
     fun observeOpenDebtTotal(): Flow<Long>
 
-    @Query("SELECT COALESCE(SUM(amountToman), 0) FROM obligations WHERE kind = 'طلب' AND isSettled = 0")
+    @Query("SELECT COALESCE(SUM(o.amountToman - COALESCE((SELECT SUM(p.amountToman) FROM obligation_payments p WHERE p.obligationId = o.id), 0)), 0) FROM obligations o WHERE o.kind = 'طلب' AND o.isSettled = 0")
     fun observeOpenReceivableTotal(): Flow<Long>
 
     @Insert
