@@ -50,6 +50,7 @@ private fun Int.asPersianDigits(): String {
 @Composable
 fun PersianDatePickerDialog(
     initialMillis: Long?,
+    minimumMillis: Long? = null,
     onDismiss: () -> Unit,
     onDateSelected: (Long) -> Unit
 ) {
@@ -65,6 +66,15 @@ fun PersianDatePickerDialog(
             set(Calendar.DAY_OF_MONTH, 1)
         }
     }
+    val minimumCalendar = remember(minimumMillis) { minimumMillis?.let(::persianCalendarAt) }
+    val minimumMonthIsLater = minimumCalendar?.let { minimum ->
+        displayedYear < minimum.get(Calendar.YEAR) ||
+            (displayedYear == minimum.get(Calendar.YEAR) && displayedMonth < minimum.get(Calendar.MONTH))
+    } ?: false
+    val sameAsMinimumMonth = minimumCalendar?.let { minimum ->
+        displayedYear == minimum.get(Calendar.YEAR) && displayedMonth == minimum.get(Calendar.MONTH)
+    } ?: false
+    val minimumDay = minimumCalendar?.get(Calendar.DAY_OF_MONTH) ?: 1
     val dayCount = monthCalendar.getActualMaximum(Calendar.DAY_OF_MONTH)
     val offset = (monthCalendar.get(Calendar.DAY_OF_WEEK) -
         monthCalendar.firstDayOfWeek + 7) % 7
@@ -135,6 +145,7 @@ fun PersianDatePickerDialog(
                                 if (day != null) {
                                     if (day == selectedDay) {
                                         Button(
+                                            enabled = enabled,
                                             onClick = {
                                                 val chosen = monthCalendar.clone() as Calendar
                                                 chosen.set(Calendar.DAY_OF_MONTH, day)
@@ -148,6 +159,7 @@ fun PersianDatePickerDialog(
                                         ) { Text(day.asPersianDigits()) }
                                     } else {
                                         TextButton(
+                                            enabled = enabled,
                                             onClick = {
                                                 val chosen = monthCalendar.clone() as Calendar
                                                 chosen.set(Calendar.DAY_OF_MONTH, day)
