@@ -1,0 +1,43 @@
+package ir.hamrahyar.app.reminders
+
+import android.content.Context
+import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
+
+/**
+ * Schedules an opt-in reminder. WorkManager is intentionally used for
+ * deferrable reminders; it does not promise exact-to-the-minute delivery.
+ */
+object ReminderScheduler {
+    fun schedule(
+        context: Context,
+        taskId: Long,
+        title: String,
+        dueAtMillis: Long
+    ) {
+        val delay = (dueAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+        val data = Data.Builder()
+            .putString(ReminderWorker.KEY_TITLE, title)
+            .putString(ReminderWorker.KEY_MESSAGE, "زمان انجام این کار رسیده است.")
+            .putInt(ReminderWorker.KEY_NOTIFICATION_ID, (taskId % Int.MAX_VALUE).toInt())
+            .build()
+
+        val request = OneTimeWorkRequestBuilder<ReminderWorker>()
+            .setInputData(data)
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .build()
+
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "task-reminder-$taskId",
+            ExistingWorkPolicy.REPLACE,
+            request
+        )
+    }
+
+    fun cancel(context: Context, taskId: Long) {
+        WorkManager.getInstance(context).cancelUniqueWork("task-reminder-$taskId")
+    }
+}
