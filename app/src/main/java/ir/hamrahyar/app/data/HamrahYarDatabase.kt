@@ -7,12 +7,14 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class], version = 6, exportSchema = false)
+@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class], version = 7, exportSchema = false)
 abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun expenseDao(): ExpenseDao
     abstract fun budgetDao(): BudgetDao
     abstract fun obligationDao(): ObligationDao
+    abstract fun obligationPaymentDao(): ObligationPaymentDao
+    abstract fun lifeEntryDao(): LifeEntryDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -68,6 +70,33 @@ abstract class HamrahYarDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS obligation_payments (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        obligationId INTEGER NOT NULL,
+                        amountToman INTEGER NOT NULL,
+                        paidAtMillis INTEGER NOT NULL,
+                        note TEXT NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_obligation_payments_obligationId ON obligation_payments(obligationId)")
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS life_entries (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        module TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        details TEXT NOT NULL,
+                        amountToman INTEGER,
+                        dueAtMillis INTEGER,
+                        isDone INTEGER NOT NULL,
+                        createdAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+
         @Volatile private var INSTANCE: HamrahYarDatabase? = null
 
         fun getInstance(context: Context): HamrahYarDatabase =
@@ -76,7 +105,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
                     context.applicationContext,
                     HamrahYarDatabase::class.java,
                     "hamrahyar.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .build().also { INSTANCE = it }
             }
     }
