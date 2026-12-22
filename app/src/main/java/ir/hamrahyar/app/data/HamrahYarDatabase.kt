@@ -142,7 +142,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_8_9 = object : Migration(8, 9) {
+        internal val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE life_entries ADD COLUMN reminderType TEXT NOT NULL DEFAULT 'general'")
             }
