@@ -48,7 +48,6 @@ class LifeEntryMigrationTest {
         try {
             val db = helper.writableDatabase
             HamrahYarDatabase.MIGRATION_8_9.migrate(db)
-            db.query("PRAGMA user_version = 9").close()
             db.query(
                 "SELECT id, module, title, details, repeatIntervalDays, reminderType FROM life_entries WHERE id = 41"
             ).use { cursor ->
