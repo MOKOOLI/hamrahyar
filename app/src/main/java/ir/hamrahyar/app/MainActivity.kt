@@ -883,18 +883,21 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                     OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(dueAt?.let { "سررسید: " + PersianDateFormatter.format(it) } ?: "تعیین تاریخ اختیاری")
                     }
-                    if (selectedModule == "قبض‌ها و پرداخت‌های دوره‌ای") {
-                        OutlinedButton(enabled = dueAt != null, onClick = { repeatMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("تکرار: " + when (repeatIntervalDays) { 30 -> "ماهانه (۳۰ روز)" ; 365 -> "سالانه (۳۶۵ روز)" ; else -> "بدون تکرار" })
-                        }
-                        DropdownMenu(expanded = repeatMenuExpanded, onDismissRequest = { repeatMenuExpanded = false }) {
-                            listOf(null to "بدون تکرار", 30 to "ماهانه (۳۰ روز)", 365 to "سالانه (۳۶۵ روز)").forEach { (days, label) ->
+                    OutlinedButton(enabled = dueAt != null, onClick = { repeatMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("تکرار یادآوری: " + when (repeatIntervalDays) {
+                            1 -> "روزانه"; 7 -> "هفتگی"; 30 -> "ماهانه (تقریبی، ۳۰ روز)"
+                            365 -> "سالانه (تقریبی، ۳۶۵ روز)"; else -> "بدون تکرار"
+                        })
+                    }
+                    DropdownMenu(expanded = repeatMenuExpanded, onDismissRequest = { repeatMenuExpanded = false }) {
+                        listOf(null to "بدون تکرار", 1 to "روزانه", 7 to "هفتگی",
+                            30 to "ماهانه (تقریبی، ۳۰ روز)", 365 to "سالانه (تقریبی، ۳۶۵ روز)")
+                            .forEach { (days, label) ->
                                 DropdownMenuItem(text = { Text(label) }, onClick = {
                                     repeatIntervalDays = days
                                     repeatMenuExpanded = false
                                 })
                             }
-                        }
                     }
                 }
             },
@@ -903,7 +906,7 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                     val selectedReminderType = reminderType
                     val entry = LifeEntryEntity(module = selectedModule, title = title.trim(),
                         details = details.trim(), amountToman = amount.toLongOrNull(), dueAtMillis = dueAt,
-                        repeatIntervalDays = if (selectedModule == "قبض‌ها و پرداخت‌های دوره‌ای") repeatIntervalDays else null,
+                        repeatIntervalDays = repeatIntervalDays,
                         reminderType = selectedReminderType.key)
                     scope.launch(Dispatchers.IO) {
                         val id = database.lifeEntryDao().insert(entry)
