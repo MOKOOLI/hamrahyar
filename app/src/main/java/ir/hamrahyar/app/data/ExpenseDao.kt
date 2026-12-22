@@ -3,6 +3,7 @@ package ir.hamrahyar.app.data
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -21,6 +22,9 @@ interface ExpenseDao {
 
     @Insert
     suspend fun insert(expense: ExpenseEntity)
+
+    @Update
+    suspend fun update(expense: ExpenseEntity)
 
     @Query("DELETE FROM expenses WHERE id = :expenseId")
     suspend fun delete(expenseId: Long)
