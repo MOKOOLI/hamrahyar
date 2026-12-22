@@ -9,5 +9,6 @@ data class ExpenseEntity(
     val title: String,
     val amountToman: Long,
     val category: String = "متفرقه",
-    val spentAtMillis: Long = System.currentTimeMillis()
+    val spentAtMillis: Long = System.currentTimeMillis(),
+    val transactionType: String = "هزینه"
 )
