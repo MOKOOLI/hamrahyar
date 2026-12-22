@@ -12,10 +12,11 @@ class DatabaseBackupTest {
         get() = ApplicationProvider.getApplicationContext()
 
     @Test
-    fun acceptsCurrentRoomSchemaVersionNineBackup() {
-        val file = createDatabaseFile("backup-v9.db", 9)
+    fun rejectsCurrentVersionSqliteFileWithoutRoomSchema() {
+        val file = createDatabaseFile("backup-v9-empty.db", 9)
         try {
-            DatabaseBackup.validateBackup(file)
+            val result = runCatching { DatabaseBackup.validateBackup(context, file) }
+            assertTrue("فایل SQLite بدون جداول همراه‌یار نباید پذیرفته شود", result.isFailure)
         } finally {
             file.delete()
         }
@@ -25,7 +26,7 @@ class DatabaseBackupTest {
     fun rejectsBackupFromFutureUnknownSchemaVersion() {
         val file = createDatabaseFile("backup-v10.db", 10)
         try {
-            val result = runCatching { DatabaseBackup.validateBackup(file) }
+            val result = runCatching { DatabaseBackup.validateBackup(context, file) }
             assertTrue("نسخه ناشناخته باید رد شود", result.isFailure)
         } finally {
             file.delete()
