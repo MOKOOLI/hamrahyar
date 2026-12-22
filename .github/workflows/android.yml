@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, feature/**]
   pull_request:
-    branches: [main]
+    branches: [main, feature/core-persistence]
   workflow_dispatch:
 
 permissions:
@@ -39,11 +39,33 @@ jobs:
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
 
-      - name: آزمون‌های واحد
-        run: gradle :app:testDebugUnitTest --no-daemon
+      - name: آزمون‌های واحد (با تلاش مجدد برای خطاهای موقت مخازن)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if gradle :app:testDebugUnitTest --no-daemon; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "اجرای آزمون شکست خورد؛ تلاش مجدد $((attempt + 1))/3 پس از مکث"
+              sleep $((attempt * 20))
+            fi
+          done
+          exit 1
 
-      - name: بررسی کد و ساخت APK
-        run: gradle :app:lintDebug :app:assembleDebug --no-daemon
+      - name: بررسی کد و ساخت APK (با تلاش مجدد برای خطاهای موقت مخازن)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if gradle :app:lintDebug :app:assembleDebug --no-daemon; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "ساخت شکست خورد؛ تلاش مجدد $((attempt + 1))/3 پس از مکث"
+              sleep $((attempt * 20))
+            fi
+          done
+          exit 1
 
       - name: نگهداری APK آزمایشی
         uses: actions/upload-artifact@v4
@@ -91,4 +113,15 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-linux-hw-accel: true
-          script: gradle :app:connectedDebugAndroidTest --no-daemon
+          script: |
+            set +e
+            gradle :app:connectedDebugAndroidTest --no-daemon
+            test_status=$?
+            if [ "$test_status" -ne 0 ]; then
+              echo "===== Android instrumentation failure: logcat ====="
+              adb logcat -d -v threadtime | tail -n 2500
+              echo "===== Instrumentation test reports ====="
+              find app/build/reports/androidTests app/build/outputs/androidTest-results -type f 2>/dev/null | sort | head -n 200
+              echo "===== End diagnostics ====="
+            fi
+            exit "$test_status"
