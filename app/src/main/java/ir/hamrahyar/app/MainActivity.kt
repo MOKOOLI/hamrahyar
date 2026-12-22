@@ -366,6 +366,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     val scope = rememberCoroutineScope()
     var showDialog by remember { mutableStateOf(false) }
     var editingTransactionId by remember { mutableStateOf<Long?>(null) }
+    var editingSpentAtMillis by remember { mutableStateOf<Long?>(null) }
     var title by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("خوراک") }
@@ -397,7 +398,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
         }
         if (budgets.isNotEmpty()) {
             budgets.forEach { budget ->
-                BudgetProgressCard(budget, database, monthStartMillis())
+                BudgetProgressCard(budget, database)
             }
         } else {
             Text("برای کنترل مخارج، می‌توانی سقف هزینه هر دسته را تعیین کنی.",
@@ -431,6 +432,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                             )
                             TextButton(onClick = {
                                 editingTransactionId = item.id
+                                editingSpentAtMillis = item.spentAtMillis
                                 title = item.title
                                 amount = item.amountToman.toString()
                                 category = item.category
@@ -480,6 +482,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
         AlertDialog(
             onDismissRequest = {
                 editingTransactionId = null
+                editingSpentAtMillis = null
                 title = ""
                 amount = ""
                 category = "خوراک"
@@ -515,6 +518,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                         title = title.trim(),
                         amountToman = amount.toLong(),
                         category = category,
+                        spentAtMillis = editingSpentAtMillis ?: System.currentTimeMillis(),
                         transactionType = transactionType
                     )
                     scope.launch(Dispatchers.IO) {
@@ -522,6 +526,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                         else database.expenseDao().update(item)
                     }
                     editingTransactionId = null
+                    editingSpentAtMillis = null
                     title = ""
                     amount = ""
                     category = "خوراک"
@@ -638,9 +643,10 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
 }
 
 @Composable
-private fun BudgetProgressCard(budget: BudgetEntity, database: HamrahYarDatabase, monthStart: Long) {
+private fun BudgetProgressCard(budget: BudgetEntity, database: HamrahYarDatabase) {
+    val monthRange = persianMonthRangeMillis()
     val spent by database.expenseDao()
-        .observeCategoryExpensesSince(budget.category, monthStart)
+        .observeCategoryExpensesBetween(budget.category, monthRange.first, monthRange.second)
         .collectAsState(initial = 0L)
     val ratio = (spent.toDouble() / budget.monthlyLimitToman.toDouble()).toFloat().coerceIn(0f, 1f)
     Card(shape = RoundedCornerShape(15.dp)) {
@@ -660,13 +666,20 @@ private fun BudgetProgressCard(budget: BudgetEntity, database: HamrahYarDatabase
     }
 }
 
-private fun monthStartMillis(): Long = Calendar.getInstance().apply {
-    set(Calendar.DAY_OF_MONTH, 1)
-    set(Calendar.HOUR_OF_DAY, 0)
-    set(Calendar.MINUTE, 0)
-    set(Calendar.SECOND, 0)
-    set(Calendar.MILLISECOND, 0)
-}.timeInMillis
+private fun persianMonthRangeMillis(): Pair<Long, Long> {
+    val calendar = android.icu.util.Calendar.getInstance(
+        java.util.TimeZone.getDefault(),
+        android.icu.util.ULocale("fa_IR@calendar=persian")
+    )
+    calendar.set(android.icu.util.Calendar.DAY_OF_MONTH, 1)
+    calendar.set(android.icu.util.Calendar.HOUR_OF_DAY, 0)
+    calendar.set(android.icu.util.Calendar.MINUTE, 0)
+    calendar.set(android.icu.util.Calendar.SECOND, 0)
+    calendar.set(android.icu.util.Calendar.MILLISECOND, 0)
+    val start = calendar.timeInMillis
+    calendar.add(android.icu.util.Calendar.MONTH, 1)
+    return start to calendar.timeInMillis
+}
 
 @Composable
 private fun MiniMoneyCard(title: String, amount: Long, tint: Color, modifier: Modifier = Modifier) {
