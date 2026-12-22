@@ -8,7 +8,7 @@ import java.io.FileOutputStream
 
 object DatabaseBackup {
     fun export(context: Context, database: HamrahYarDatabase, destination: Uri) {
-        database.openHelper.writableDatabase.execSQL("PRAGMA wal_checkpoint(FULL)")
+        database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").close()
         val source = context.getDatabasePath("hamrahyar.db")
         context.contentResolver.openOutputStream(destination, "wt").use { output ->
             requireNotNull(output) { "امکان نوشتن فایل پشتیبان وجود ندارد." }
