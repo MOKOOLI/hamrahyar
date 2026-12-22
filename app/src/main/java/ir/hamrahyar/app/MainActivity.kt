@@ -964,7 +964,7 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                         val id = withContext(Dispatchers.IO) {
                             database.lifeEntryDao().insert(entry)
                         }
-                        dueAt?.let { due ->
+                        entry.dueAtMillis?.let { due ->
                             scheduleReminder(
                                 LIFE_REMINDER_BASE + id, entry.title, due,
                                 selectedReminderType.notificationMessage, entry.repeatIntervalDays
