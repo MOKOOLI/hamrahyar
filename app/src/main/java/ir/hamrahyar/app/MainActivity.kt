@@ -81,6 +81,27 @@ import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import java.util.Locale
 
+private data class PendingReminder(
+    val id: Long,
+    val title: String,
+    val dueAtMillis: Long,
+    val message: String,
+    val repeatIntervalDays: Int? = null
+)
+
+private fun enqueueReminder(context: Context, reminder: PendingReminder) {
+    if (reminder.repeatIntervalDays != null) {
+        ReminderScheduler.scheduleRecurring(
+            context, reminder.id, reminder.title, reminder.dueAtMillis,
+            reminder.repeatIntervalDays, reminder.message
+        )
+    } else {
+        ReminderScheduler.schedule(
+            context, reminder.id, reminder.title, reminder.dueAtMillis, reminder.message
+        )
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
         val configuration = Configuration(newBase.resources.configuration)
@@ -114,7 +135,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     var selectedCategory by remember { mutableStateOf("شخصی") }
     var selectedPriority by remember { mutableStateOf(2) }
     var dueAtMillis by remember { mutableStateOf<Long?>(null) }
-    var pendingReminder by remember { mutableStateOf<Triple<Long, String, Long>?>(null) }
+    var pendingReminder by remember { mutableStateOf<PendingReminder?>(null) }
     var reminderPermissionDenied by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(0) }
 
@@ -123,21 +144,26 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     ) { granted ->
         val pending = pendingReminder
         reminderPermissionDenied = !granted
-        if (granted && pending != null) {
-            ReminderScheduler.schedule(context, pending.first, pending.second, pending.third)
-        }
+        if (granted && pending != null) enqueueReminder(context, pending)
         pendingReminder = null
     }
 
-    fun scheduleReminder(taskId: Long, title: String, due: Long) {
+    fun scheduleReminder(
+        taskId: Long,
+        title: String,
+        due: Long,
+        message: String = "زمان انجام این کار رسیده است.",
+        repeatIntervalDays: Int? = null
+    ) {
+        val reminder = PendingReminder(taskId, title, due, message, repeatIntervalDays)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            pendingReminder = Triple(taskId, title, due)
+            pendingReminder = reminder
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            ReminderScheduler.schedule(context, taskId, title, due)
+            enqueueReminder(context, reminder)
         }
     }
 
@@ -815,13 +841,21 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(entry.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 Checkbox(checked = entry.isDone, onCheckedChange = { checked ->
-                                    scope.launch(Dispatchers.IO) {
-                                        database.lifeEntryDao().update(entry.copy(isDone = checked))
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            database.lifeEntryDao().update(entry.copy(isDone = checked))
+                                        }
                                         val reminderId = LIFE_REMINDER_BASE + entry.id
-                                        if (checked) ReminderScheduler.cancel(context, reminderId)
-                                        else entry.dueAtMillis?.let { due ->
-                                            if (entry.repeatIntervalDays != null) ReminderScheduler.scheduleRecurring(context, reminderId, entry.title, due, entry.repeatIntervalDays, ReminderType.fromKey(entry.reminderType).notificationMessage)
-                                            else ReminderScheduler.schedule(context, reminderId, entry.title, due, ReminderType.fromKey(entry.reminderType).notificationMessage)
+                                        if (checked) {
+                                            ReminderScheduler.cancel(context, reminderId)
+                                        } else {
+                                            entry.dueAtMillis?.let { due ->
+                                                scheduleReminder(
+                                                    reminderId, entry.title, due,
+                                                    ReminderType.fromKey(entry.reminderType).notificationMessage,
+                                                    entry.repeatIntervalDays
+                                                )
+                                            }
                                         }
                                     }
                                 })
@@ -926,12 +960,15 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                         details = details.trim(), amountToman = amount.toLongOrNull(), dueAtMillis = dueAt,
                         repeatIntervalDays = repeatIntervalDays,
                         reminderType = selectedReminderType.key)
-                    scope.launch(Dispatchers.IO) {
-                        val id = database.lifeEntryDao().insert(entry)
+                    scope.launch {
+                        val id = withContext(Dispatchers.IO) {
+                            database.lifeEntryDao().insert(entry)
+                        }
                         dueAt?.let { due ->
-                            val reminderId = LIFE_REMINDER_BASE + id
-                            if (entry.repeatIntervalDays != null) ReminderScheduler.scheduleRecurring(context, reminderId, entry.title, due, entry.repeatIntervalDays, selectedReminderType.notificationMessage)
-                            else ReminderScheduler.schedule(context, reminderId, entry.title, due, selectedReminderType.notificationMessage)
+                            scheduleReminder(
+                                LIFE_REMINDER_BASE + id, entry.title, due,
+                                selectedReminderType.notificationMessage, entry.repeatIntervalDays
+                            )
                         }
                     }
                     title = ""; details = ""; amount = ""; dueAt = null; repeatIntervalDays = null; reminderType = ReminderType.GENERAL; showForm = false
