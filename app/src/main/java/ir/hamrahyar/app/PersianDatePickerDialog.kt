@@ -143,6 +143,7 @@ fun PersianDatePickerDialog(
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (day != null) {
+                                    val enabled = !minimumMonthIsLater && !(sameAsMinimumMonth && day < minimumDay)
                                     if (day == selectedDay) {
                                         Button(
                                             enabled = enabled,
