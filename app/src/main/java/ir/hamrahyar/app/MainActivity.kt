@@ -108,12 +108,14 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     var selectedPriority by remember { mutableStateOf(2) }
     var dueAtMillis by remember { mutableStateOf<Long?>(null) }
     var pendingReminder by remember { mutableStateOf<Triple<Long, String, Long>?>(null) }
+    var reminderPermissionDenied by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(0) }
 
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         val pending = pendingReminder
+        reminderPermissionDenied = !granted
         if (granted && pending != null) {
             ReminderScheduler.schedule(context, pending.first, pending.second, pending.third)
         }
@@ -183,6 +185,14 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 Text("سلام! امروز چه کارهایی داری؟",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold)
+                if (reminderPermissionDenied) {
+                    Card(shape = RoundedCornerShape(14.dp)) {
+                        Text("مجوز اعلان داده نشد؛ کارها ذخیره می‌شوند اما یادآوری نمایش داده نمی‌شود.",
+                            modifier = Modifier.padding(12.dp),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SummaryCard("کارهای باقی‌مانده", tasks.count { !it.isDone }.toString(), Modifier.weight(1f))
                     SummaryCard("انجام‌شده", tasks.count { it.isDone }.toString(), Modifier.weight(1f))
