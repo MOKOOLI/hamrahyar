@@ -99,6 +99,8 @@ abstract class HamrahYarDatabase : RoomDatabase() {
 
         @Volatile private var INSTANCE: HamrahYarDatabase? = null
 
+        fun clearInstance() { INSTANCE = null }
+
         fun getInstance(context: Context): HamrahYarDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
