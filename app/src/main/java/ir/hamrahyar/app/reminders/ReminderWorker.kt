@@ -24,6 +24,17 @@ class ReminderWorker(
         val message = inputData.getString(KEY_MESSAGE)?.takeIf { it.isNotBlank() }
             ?: "زمان انجام کاری که ثبت کرده‌ای رسیده است."
 
+        // Schedule the next recurrence before checking notification permission:
+        // a denied permission must not silently break the user's recurring schedule.
+        val repeatRule = PersianRepeatRule.fromKey(inputData.getString(ReminderScheduler.KEY_REPEAT_RULE))
+        val reminderId = inputData.getLong(ReminderScheduler.KEY_REMINDER_ID, -1L)
+        val currentDue = inputData.getLong(ReminderScheduler.KEY_NEXT_DUE_AT, -1L)
+        if (repeatRule != null && reminderId >= 0L && currentDue > 0L) {
+            ReminderScheduler.scheduleNextRecurring(
+                applicationContext, reminderId, title, currentDue, repeatRule, message
+            )
+        }
+
         createChannel()
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(
