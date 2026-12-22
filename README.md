@@ -26,6 +26,7 @@
 - [معماری](docs/ARCHITECTURE_FA.md)
 - [نقشه راه](docs/ROADMAP_FA.md)
 - [وضعیت پیاده‌سازی](docs/IMPLEMENTATION_STATUS_FA.md)
+- [راهنمای استفاده و پشتیبان‌گیری](docs/USER_GUIDE_FA.md)
 - [امنیت و حریم خصوصی](SECURITY.md)
 
 ## ساخت و آزمون
