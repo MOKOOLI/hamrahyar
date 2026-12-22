@@ -576,6 +576,7 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
     val receivable by database.obligationDao().observeOpenReceivableTotal().collectAsState(initial = 0L)
     val scope = rememberCoroutineScope()
     var showForm by remember { mutableStateOf(false) }
+    var showRestoreWarning by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var counterparty by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
@@ -749,14 +750,14 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { exportBackup.launch("hamrahyar-backup.db") }) { Text("پشتیبان‌گیری") }
-            OutlinedButton(onClick = { importBackup.launch(arrayOf("application/octet-stream", "application/vnd.sqlite3", "*/*")) }) {
+            OutlinedButton(onClick = { showRestoreWarning = true }) {
                 Text("بازیابی اطلاعات")
             }
         }
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(modules) { module ->
                 androidx.compose.material3.FilterChip(selected = selectedModule == module,
-                    onClick = { selectedModule = module }, label = { Text(module) })
+                    onClick = { selectedModule = module; repeatIntervalDays = null }, label = { Text(module) })
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -805,6 +806,21 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
             }
         }
     }
+    if (showRestoreWarning) {
+        AlertDialog(
+            onDismissRequest = { showRestoreWarning = false },
+            title = { Text("جایگزینی اطلاعات فعلی؟") },
+            text = { Text("بازیابی، اطلاعات فعلی همراه‌یار را با نسخه انتخابی جایگزین می‌کند. قبل از ادامه، از اطلاعات فعلی نسخه پشتیبان بگیر.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRestoreWarning = false
+                    importBackup.launch(arrayOf("application/octet-stream", "application/vnd.sqlite3", "*/*"))
+                }) { Text("انتخاب فایل پشتیبان") }
+            },
+            dismissButton = { TextButton(onClick = { showRestoreWarning = false }) { Text("انصراف") } }
+        )
+    }
+
     if (showForm) {
         AlertDialog(onDismissRequest = { showForm = false }, title = { Text("افزودن به " + selectedModule) },
             text = {
@@ -827,7 +843,7 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                         Text(dueAt?.let { "سررسید: " + PersianDateFormatter.format(it) } ?: "تعیین تاریخ اختیاری")
                     }
                     if (selectedModule == "قبض‌ها و پرداخت‌های دوره‌ای") {
-                        OutlinedButton(onClick = { repeatMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(enabled = dueAt != null, onClick = { repeatMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                             Text("تکرار: " + when (repeatIntervalDays) { 30 -> "ماهانه (۳۰ روز)" ; 365 -> "سالانه (۳۶۵ روز)" ; else -> "بدون تکرار" })
                         }
                         DropdownMenu(expanded = repeatMenuExpanded, onDismissRequest = { repeatMenuExpanded = false }) {
@@ -842,7 +858,7 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                 }
             },
             confirmButton = {
-                Button(enabled = title.isNotBlank(), onClick = {
+                Button(enabled = title.isNotBlank() && (repeatIntervalDays == null || dueAt != null), onClick = {
                     val entry = LifeEntryEntity(module = selectedModule, title = title.trim(),
                         details = details.trim(), amountToman = amount.toLongOrNull(), dueAtMillis = dueAt,
                         repeatIntervalDays = if (selectedModule == "قبض‌ها و پرداخت‌های دوره‌ای") repeatIntervalDays else null)
