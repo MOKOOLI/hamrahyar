@@ -29,9 +29,14 @@ class ReminderWorker(
         val repeatRule = PersianRepeatRule.fromKey(inputData.getString(ReminderScheduler.KEY_REPEAT_RULE))
         val reminderId = inputData.getLong(ReminderScheduler.KEY_REMINDER_ID, -1L)
         val currentDue = inputData.getLong(ReminderScheduler.KEY_NEXT_DUE_AT, -1L)
-        if (repeatRule != null && reminderId >= 0L && currentDue > 0L) {
+        val anchorDay = inputData.getInt(ReminderScheduler.KEY_ANCHOR_DAY, -1)
+        val anchorMonth = inputData.getInt(ReminderScheduler.KEY_ANCHOR_MONTH, -1)
+        if (repeatRule != null && reminderId >= 0L && currentDue > 0L &&
+            anchorDay in 1..31 && anchorMonth in 0..11
+        ) {
             ReminderScheduler.scheduleNextRecurring(
-                applicationContext, reminderId, title, currentDue, repeatRule, message
+                applicationContext, reminderId, title, currentDue, repeatRule, message,
+                anchorDay, anchorMonth
             )
         }
 
