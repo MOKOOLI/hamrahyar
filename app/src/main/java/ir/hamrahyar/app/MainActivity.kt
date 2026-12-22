@@ -1,6 +1,8 @@
 package ir.hamrahyar.app
 
 import android.Manifest
+import android.content.Context
+import android.content.res.Configuration
 import android.app.DatePickerDialog
 import android.content.pm.PackageManager
 import android.os.Build
@@ -22,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Notifications
@@ -68,8 +71,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Calendar
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        val configuration = Configuration(newBase.resources.configuration)
+        configuration.setLocale(Locale("fa", "IR"))
+        super.attachBaseContext(newBase.createConfigurationContext(configuration))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val database = HamrahYarDatabase.getInstance(applicationContext)
@@ -134,12 +144,15 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
                         label = { Text("کارها") })
                     NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
+                        icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
+                        label = { Text("تقویم") })
+                    NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 },
                         icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null) },
-                        label = { Text("دخل‌وخرج") })
+                        label = { Text("مالی") })
                 }
             },
             floatingActionButton = {
-                if (selectedTab == 0) FloatingActionButton(onClick = { showAddDialog = true }) {
+                if (selectedTab != 2) FloatingActionButton(onClick = { showAddDialog = true }) {
                     Icon(Icons.Default.Add, contentDescription = "ثبت کار جدید")
                 }
             }
@@ -151,8 +164,10 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
             ) {
                 Text("همراه‌یار", style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary)
-                if (selectedTab == 1) {
+                if (selectedTab == 2) {
                     FinanceScreen(database, Modifier.weight(1f))
+                } else if (selectedTab == 1) {
+                    CalendarScreen(tasks, Modifier.weight(1f))
                 } else {
                 Text("سلام! امروز چه کارهایی داری؟",
                     style = MaterialTheme.typography.headlineSmall,
@@ -199,7 +214,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
             }
         }
 
-        if (showAddDialog && selectedTab == 0) {
+        if (showAddDialog && selectedTab != 2) {
             AlertDialog(
                 onDismissRequest = { showAddDialog = false },
                 title = { Text("ثبت کار جدید") },
@@ -272,6 +287,40 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     }
 }
 
+
+@Composable
+private fun CalendarScreen(tasks: List<TaskEntity>, modifier: Modifier = Modifier) {
+    val upcoming = tasks.filter { !it.isDone && it.dueAtMillis != null }
+        .sortedBy { it.dueAtMillis }
+    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("تقویم و برنامه‌ها", style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold)
+        Text(PersianDateFormatter.format(System.currentTimeMillis(), "EEEE، d MMMM yyyy"),
+            color = MaterialTheme.colorScheme.secondary)
+        if (upcoming.isEmpty()) {
+            Card(shape = RoundedCornerShape(18.dp)) {
+                Text("برنامه زمان‌دار ثبت نشده است. از بخش کارها برای تعیین موعد استفاده کن.",
+                    modifier = Modifier.padding(18.dp))
+            }
+        } else {
+            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(upcoming, key = { it.id }) { task ->
+                    Card(shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(task.title, fontWeight = FontWeight.SemiBold)
+                            Text(PersianDateFormatter.format(task.dueAtMillis!!, "EEEE، d MMMM yyyy"),
+                                color = MaterialTheme.colorScheme.primary)
+                            Text("${task.category} • اولویت ${when (task.priority) { 3 -> "زیاد"; 1 -> "کم"; else -> "معمولی" }}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier) {
