@@ -1,0 +1,16 @@
+package ir.hamrahyar.app.data
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "life_entries")
+data class LifeEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val module: String,
+    val title: String,
+    val details: String = "",
+    val amountToman: Long? = null,
+    val dueAtMillis: Long? = null,
+    val isDone: Boolean = false,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
