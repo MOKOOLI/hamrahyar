@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Notifications
@@ -33,6 +35,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -56,6 +60,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import ir.hamrahyar.app.calendar.PersianDateFormatter
+import ir.hamrahyar.app.data.ExpenseEntity
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import ir.hamrahyar.app.data.TaskEntity
 import ir.hamrahyar.app.reminders.ReminderScheduler
@@ -89,6 +94,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     var selectedPriority by remember { mutableStateOf(2) }
     var dueAtMillis by remember { mutableStateOf<Long?>(null) }
     var pendingReminder by remember { mutableStateOf<Triple<Long, String, Long>?>(null) }
+    var selectedTab by remember { mutableStateOf(0) }
 
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -122,8 +128,18 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     ) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                NavigationBar {
+                    NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 },
+                        icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
+                        label = { Text("کارها") })
+                    NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
+                        icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null) },
+                        label = { Text("دخل‌وخرج") })
+                }
+            },
             floatingActionButton = {
-                FloatingActionButton(onClick = { showAddDialog = true }) {
+                if (selectedTab == 0) FloatingActionButton(onClick = { showAddDialog = true }) {
                     Icon(Icons.Default.Add, contentDescription = "ثبت کار جدید")
                 }
             }
@@ -135,6 +151,9 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
             ) {
                 Text("همراه‌یار", style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary)
+                if (selectedTab == 1) {
+                    FinanceScreen(database)
+                } else {
                 Text("سلام! امروز چه کارهایی داری؟",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold)
@@ -176,10 +195,11 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         }
                     }
                 }
+                }
             }
         }
 
-        if (showAddDialog) {
+        if (showAddDialog && selectedTab == 0) {
             AlertDialog(
                 onDismissRequest = { showAddDialog = false },
                 title = { Text("ثبت کار جدید") },
@@ -251,6 +271,88 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
         }
     }
 }
+
+
+@Composable
+private fun FinanceScreen(database: HamrahYarDatabase) {
+    val expenses by database.expenseDao().observeAll().collectAsState(initial = emptyList())
+    val total by database.expenseDao().observeTotalToman().collectAsState(initial = 0L)
+    val scope = rememberCoroutineScope()
+    var showDialog by remember { mutableStateOf(false) }
+    var title by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("خوراک") }
+
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("مدیریت مالی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Card(shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                Text("مجموع هزینه‌های ثبت‌شده", color = Color.White)
+                Text("${total.toPersianDigits().formatThousands()} تومان",
+                    style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text("هزینه‌های اخیر", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Button(onClick = { showDialog = true }) { Text("ثبت هزینه") }
+        }
+        if (expenses.isEmpty()) {
+            Card(shape = RoundedCornerShape(18.dp)) {
+                Text("هنوز هزینه‌ای ثبت نشده است.", modifier = Modifier.padding(18.dp))
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(expenses, key = { it.id }) { expense ->
+                    Card(shape = RoundedCornerShape(16.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(expense.title, fontWeight = FontWeight.SemiBold)
+                                Text(expense.category, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary)
+                            }
+                            Text("${expense.amountToman.toPersianDigits().formatThousands()} تومان", fontWeight = FontWeight.SemiBold)
+                            TextButton(onClick = {
+                                scope.launch(Dispatchers.IO) { database.expenseDao().delete(expense.id) }
+                            }) { Text("حذف") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text("ثبت هزینه") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = title, onValueChange = { title = it },
+                        label = { Text("عنوان هزینه") }, singleLine = true)
+                    OutlinedTextField(value = amount, onValueChange = { amount = it.filter { ch -> ch in '0'..'9' } },
+                        label = { Text("مبلغ به تومان") }, singleLine = true)
+                    CategoryPicker(category) { category = it }
+                }
+            },
+            confirmButton = {
+                Button(enabled = title.isNotBlank() && (amount.toLongOrNull() ?: 0L) > 0L, onClick = {
+                    val item = ExpenseEntity(title = title.trim(), amountToman = amount.toLong(), category = category)
+                    scope.launch(Dispatchers.IO) { database.expenseDao().insert(item) }
+                    title = ""; amount = ""; category = "خوراک"; showDialog = false
+                }) { Text("ذخیره هزینه") }
+            },
+            dismissButton = { TextButton(onClick = { showDialog = false }) { Text("انصراف") } }
+        )
+    }
+}
+
+private fun String.toPersianDigits(): String {
+    val digits = charArrayOf('۰','۱','۲','۳','۴','۵','۶','۷','۸','۹')
+    return map { if (it in '0'..'9') digits[it - '0'] else it }.joinToString("")
+}
+private fun String.formatThousands(): String = reversed().chunked(3).joinToString("٬").reversed()
+private fun Long.toPersianDigits(): String = toString().toPersianDigits()
 
 @Composable
 private fun CategoryPicker(value: String, onSelected: (String) -> Unit) {
