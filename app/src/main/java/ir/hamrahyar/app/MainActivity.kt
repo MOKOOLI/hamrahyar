@@ -1002,7 +1002,7 @@ private fun BudgetProgressCard(budget: BudgetEntity, database: HamrahYarDatabase
                 Text("${percentage.toLong().toPersianDigits()}٪",
                     style = MaterialTheme.typography.labelMedium)
             }
-            LinearProgressIndicator(progress = ratio, modifier = Modifier.fillMaxWidth())
+            LinearProgressIndicator(progress = { ratio }, modifier = Modifier.fillMaxWidth())
             Text(
                 "${spent.toPersianDigits().formatThousands()} از ${budget.monthlyLimitToman.toPersianDigits().formatThousands()} تومان",
                 style = MaterialTheme.typography.bodySmall,
