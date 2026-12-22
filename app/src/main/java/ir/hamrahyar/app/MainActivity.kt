@@ -3,7 +3,6 @@ package ir.hamrahyar.app
 import android.Manifest
 import android.content.Context
 import android.content.res.Configuration
-import android.app.DatePickerDialog
 import android.app.Activity
 import android.widget.Toast
 import android.content.pm.PackageManager
@@ -77,7 +76,7 @@ import ir.hamrahyar.app.reminders.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Calendar
+import kotlin.math.roundToInt
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -107,6 +106,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     val upcomingLifeEntries by database.lifeEntryDao().observePendingDue().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
+    var showTaskDatePicker by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<TaskEntity?>(null) }
     var newTitle by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("شخصی") }
@@ -297,22 +297,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         )
                         CategoryPicker(selectedCategory) { selectedCategory = it }
                         PriorityPicker(selectedPriority) { selectedPriority = it }
-                        OutlinedButton(onClick = {
-                            val now = Calendar.getInstance()
-                            DatePickerDialog(
-                                context,
-                                { _, year, month, day ->
-                                    val due = Calendar.getInstance().apply {
-                                        set(year, month, day, 9, 0, 0)
-                                        set(Calendar.MILLISECOND, 0)
-                                    }.timeInMillis
-                                    dueAtMillis = due
-                                },
-                                now.get(Calendar.YEAR),
-                                now.get(Calendar.MONTH),
-                                now.get(Calendar.DAY_OF_MONTH)
-                            ).apply { datePicker.minDate = System.currentTimeMillis() }.show()
-                        }, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { showTaskDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
                             Text(dueAtMillis?.let { "موعد: ${PersianDateFormatter.format(it)}" }
                                 ?: "افزودن موعد و یادآوری")
                         }
@@ -361,6 +346,13 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         showAddDialog = false
                     }) { Text("انصراف") }
                 }
+            )
+        }
+        if (showTaskDatePicker) {
+            PersianDatePickerDialog(
+                initialMillis = dueAtMillis,
+                onDismiss = { showTaskDatePicker = false },
+                onDateSelected = { selected -> dueAtMillis = selected; showTaskDatePicker = false }
             )
         }
     }
@@ -760,6 +752,7 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     var details by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
     var dueAt by remember { mutableStateOf<Long?>(null) }
+    var showDatePicker by remember { mutableStateOf(false) }
     var repeatIntervalDays by remember { mutableStateOf<Int?>(null) }
     var repeatMenuExpanded by remember { mutableStateOf(false) }
     val exportBackup = rememberLauncherForActivityResult(
@@ -871,15 +864,7 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                     OutlinedTextField(value = amount, onValueChange = {
                         amount = it.normalizeDigits().filter { ch -> ch in '0'..'9' }
                     }, label = { Text("مبلغ به تومان (اختیاری)") }, singleLine = true)
-                    OutlinedButton(onClick = {
-                        val now = Calendar.getInstance()
-                        DatePickerDialog(context, { _, year, month, day ->
-                            dueAt = Calendar.getInstance().apply {
-                                set(year, month, day, 9, 0, 0)
-                                set(Calendar.MILLISECOND, 0)
-                            }.timeInMillis
-                        }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).show()
-                    }, modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(dueAt?.let { "سررسید: " + PersianDateFormatter.format(it) } ?: "تعیین تاریخ اختیاری")
                     }
                     if (selectedModule == "قبض‌ها و پرداخت‌های دوره‌ای") {
@@ -915,6 +900,13 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
             },
             dismissButton = { TextButton(onClick = { showForm = false }) { Text("انصراف") } })
     }
+    if (showDatePicker) {
+        PersianDatePickerDialog(
+            initialMillis = dueAt,
+            onDismiss = { showDatePicker = false },
+            onDateSelected = { selected -> dueAt = selected; showDatePicker = false }
+        )
+    }
 }
 
 @Composable
@@ -923,12 +915,15 @@ private fun BudgetProgressCard(budget: BudgetEntity, database: HamrahYarDatabase
     val spent by database.expenseDao()
         .observeCategoryExpensesBetween(budget.category, monthRange.first, monthRange.second)
         .collectAsState(initial = 0L)
-    val ratio = (spent.toDouble() / budget.monthlyLimitToman.toDouble()).toFloat().coerceIn(0f, 1f)
+    val safeLimit = budget.monthlyLimitToman.coerceAtLeast(1L)
+    val safeSpent = spent.coerceAtLeast(0L)
+    val ratio = (safeSpent.toDouble() / safeLimit.toDouble()).coerceIn(0.0, 1.0).toFloat()
+    val percentage = (safeSpent.toDouble() * 100.0 / safeLimit.toDouble()).roundToInt()
     Card(shape = RoundedCornerShape(15.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(budget.category, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text("${(spent * 100 / budget.monthlyLimitToman.coerceAtLeast(1)).toPersianDigits()}٪",
+                Text("${percentage.toPersianDigits()}٪",
                     style = MaterialTheme.typography.labelMedium)
             }
             LinearProgressIndicator(progress = ratio, modifier = Modifier.fillMaxWidth())
