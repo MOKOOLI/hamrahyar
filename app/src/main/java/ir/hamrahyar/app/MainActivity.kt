@@ -819,12 +819,13 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                                         val reminderId = LIFE_REMINDER_BASE + entry.id
                                         if (checked) ReminderScheduler.cancel(context, reminderId)
                                         else entry.dueAtMillis?.let { due ->
-                                            if (entry.repeatIntervalDays != null) ReminderScheduler.scheduleRecurring(context, reminderId, entry.title, due, entry.repeatIntervalDays)
-                                            else ReminderScheduler.schedule(context, reminderId, entry.title, due)
+                                            if (entry.repeatIntervalDays != null) ReminderScheduler.scheduleRecurring(context, reminderId, entry.title, due, entry.repeatIntervalDays, ReminderType.fromKey(entry.reminderType).notificationMessage)
+                                            else ReminderScheduler.schedule(context, reminderId, entry.title, due, ReminderType.fromKey(entry.reminderType).notificationMessage)
                                         }
                                     }
                                 })
                             }
+                            Text(ReminderType.fromKey(entry.reminderType).label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             if (entry.details.isNotBlank()) Text(entry.details, style = MaterialTheme.typography.bodySmall)
                             entry.amountToman?.let { Text(it.toPersianDigits().formatThousands() + " تومان") }
                             entry.dueAtMillis?.let { Text("سررسید: " + PersianDateFormatter.format(it),
