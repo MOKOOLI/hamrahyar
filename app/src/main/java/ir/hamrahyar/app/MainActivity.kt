@@ -547,6 +547,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
             dismissButton = {
                 TextButton(onClick = {
                     editingTransactionId = null
+                    editingSpentAtMillis = null
                     title = ""
                     amount = ""
                     category = "خوراک"
