@@ -576,7 +576,6 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
     val receivable by database.obligationDao().observeOpenReceivableTotal().collectAsState(initial = 0L)
     val scope = rememberCoroutineScope()
     var showForm by remember { mutableStateOf(false) }
-    var showRestoreWarning by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var counterparty by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
@@ -716,6 +715,7 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var showForm by remember { mutableStateOf(false) }
+    var showRestoreWarning by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
