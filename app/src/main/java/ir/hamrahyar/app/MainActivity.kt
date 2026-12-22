@@ -540,7 +540,7 @@ private fun CategoryPicker(value: String, onSelected: (String) -> Unit) {
             Text("دسته‌بندی: $value")
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            listOf("شخصی", "خانه", "کار", "تحصیل", "سلامت", "مالی", "خرید", "خانواده").forEach {
+            listOf("خوراک", "حمل‌ونقل", "مسکن", "قبوض", "درمان", "آموزش", "تفریح", "خرید", "شخصی", "خانه", "کار", "تحصیل", "سلامت", "مالی", "خانواده", "متفرقه").forEach {
                 DropdownMenuItem(text = { Text(it) }, onClick = {
                     onSelected(it)
                     expanded = false
