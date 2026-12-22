@@ -33,15 +33,29 @@ class ReminderWorker(
         ) return Result.success()
 
         return try {
+            val notificationId = inputData.getInt(KEY_NOTIFICATION_ID, id.hashCode())
+            val snoozeIntent = android.content.Intent(applicationContext, ReminderActionReceiver::class.java).apply {
+                action = ReminderActionReceiver.ACTION_SNOOZE
+                putExtra(KEY_TITLE, title)
+                putExtra(KEY_MESSAGE, message)
+                putExtra(KEY_NOTIFICATION_ID, notificationId)
+            }
+            val snoozePendingIntent = android.app.PendingIntent.getBroadcast(
+                applicationContext,
+                notificationId,
+                snoozeIntent,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
             val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(title)
                 .setContentText(message)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .addAction(android.R.drawable.ic_popup_sync, "تعویق ۱۵ دقیقه", snoozePendingIntent)
                 .setAutoCancel(true)
                 .build()
             NotificationManagerCompat.from(applicationContext)
-                .notify(inputData.getInt(KEY_NOTIFICATION_ID, id.hashCode()), notification)
+                .notify(notificationId, notification)
             Result.success()
         } catch (_: SecurityException) {
             Result.success()
