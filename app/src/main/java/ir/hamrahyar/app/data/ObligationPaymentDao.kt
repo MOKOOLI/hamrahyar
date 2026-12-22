@@ -19,6 +19,9 @@ interface ObligationPaymentDao {
     @Insert
     suspend fun insert(payment: ObligationPaymentEntity): Long
 
+    @Query("DELETE FROM obligation_payments WHERE obligationId = :obligationId")
+    suspend fun deleteForObligation(obligationId: Long)
+
     @Query("DELETE FROM obligation_payments WHERE id = :id")
     suspend fun delete(id: Long)
 }
