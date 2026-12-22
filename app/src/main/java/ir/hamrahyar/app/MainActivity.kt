@@ -68,6 +68,8 @@ import ir.hamrahyar.app.data.BudgetEntity
 import ir.hamrahyar.app.data.ExpenseEntity
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import ir.hamrahyar.app.data.ObligationEntity
+import ir.hamrahyar.app.data.LifeEntryEntity
+import ir.hamrahyar.app.data.ObligationPaymentEntity
 import ir.hamrahyar.app.data.TaskEntity
 import ir.hamrahyar.app.reminders.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
@@ -155,10 +157,13 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 },
                         icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null) },
                         label = { Text("مالی") })
+                    NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 },
+                        icon = { Icon(Icons.Default.Event, contentDescription = null) },
+                        label = { Text("زندگی") })
                 }
             },
             floatingActionButton = {
-                if (selectedTab != 2) FloatingActionButton(onClick = {
+                if (selectedTab == 0) FloatingActionButton(onClick = {
                     editingTask = null
                     newTitle = ""
                     selectedCategory = "شخصی"
@@ -179,6 +184,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     color = MaterialTheme.colorScheme.primary)
                 if (selectedTab == 2) {
                     FinanceScreen(database, Modifier.weight(1f))
+                } else if (selectedTab == 3) {
+                    LifeHubScreen(database, Modifier.weight(1f))
                 } else if (selectedTab == 1) {
                     CalendarScreen(tasks, Modifier.weight(1f))
                 } else {
@@ -650,6 +657,100 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
             },
             dismissButton = { TextButton(onClick = { showForm = false }) { Text("انصراف") } }
         )
+    }
+}
+
+@Composable
+private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier) {
+    val modules = listOf("اسناد و مدارک", "فهرست خرید", "خانه و خانواده", "خودرو",
+        "سلامت و یادآوری", "کار و تحصیل", "سفر و برنامه‌ریزی", "قبض‌ها و پرداخت‌های دوره‌ای")
+    var selectedModule by remember { mutableStateOf(modules.first()) }
+    val entries by database.lifeEntryDao().observeModule(selectedModule).collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var showForm by remember { mutableStateOf(false) }
+    var title by remember { mutableStateOf("") }
+    var details by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var dueAt by remember { mutableStateOf<Long?>(null) }
+
+    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("همه امور زندگی در یک جا", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("اطلاعات این بخش روی همین دستگاه نگهداری می‌شود.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(modules) { module ->
+                androidx.compose.material3.FilterChip(selected = selectedModule == module,
+                    onClick = { selectedModule = module }, label = { Text(module) })
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(selectedModule, style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Button(onClick = { showForm = true }) { Text("افزودن") }
+        }
+        if (entries.isEmpty()) {
+            Card(shape = RoundedCornerShape(16.dp)) {
+                Text("هنوز موردی ثبت نشده است. با افزودن، اولین مورد را وارد کن.", modifier = Modifier.padding(16.dp))
+            }
+        } else {
+            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(entries, key = { it.id }) { entry ->
+                    Card(shape = RoundedCornerShape(15.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(entry.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Checkbox(checked = entry.isDone, onCheckedChange = { checked ->
+                                    scope.launch(Dispatchers.IO) { database.lifeEntryDao().update(entry.copy(isDone = checked)) }
+                                })
+                            }
+                            if (entry.details.isNotBlank()) Text(entry.details, style = MaterialTheme.typography.bodySmall)
+                            entry.amountToman?.let { Text(it.toPersianDigits().formatThousands() + " تومان") }
+                            entry.dueAtMillis?.let { Text("سررسید: " + PersianDateFormatter.format(it),
+                                color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+                            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                TextButton(onClick = {
+                                    scope.launch(Dispatchers.IO) { database.lifeEntryDao().delete(entry.id) }
+                                }) { Text("حذف") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (showForm) {
+        AlertDialog(onDismissRequest = { showForm = false }, title = { Text("افزودن به " + selectedModule) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("عنوان") }, singleLine = true)
+                    OutlinedTextField(value = details, onValueChange = { details = it },
+                        label = { Text("توضیحات، نشانی یا جزئیات") }, minLines = 2)
+                    OutlinedTextField(value = amount, onValueChange = {
+                        amount = it.normalizeDigits().filter { ch -> ch in '0'..'9' }
+                    }, label = { Text("مبلغ به تومان (اختیاری)") }, singleLine = true)
+                    OutlinedButton(onClick = {
+                        val now = Calendar.getInstance()
+                        DatePickerDialog(context, { _, year, month, day ->
+                            dueAt = Calendar.getInstance().apply {
+                                set(year, month, day, 9, 0, 0)
+                                set(Calendar.MILLISECOND, 0)
+                            }.timeInMillis
+                        }, now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).show()
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(dueAt?.let { "سررسید: " + PersianDateFormatter.format(it) } ?: "تعیین تاریخ اختیاری")
+                    }
+                }
+            },
+            confirmButton = {
+                Button(enabled = title.isNotBlank(), onClick = {
+                    val entry = LifeEntryEntity(module = selectedModule, title = title.trim(),
+                        details = details.trim(), amountToman = amount.toLongOrNull(), dueAtMillis = dueAt)
+                    scope.launch(Dispatchers.IO) { database.lifeEntryDao().insert(entry) }
+                    title = ""; details = ""; amount = ""; dueAt = null; showForm = false
+                }) { Text("ذخیره") }
+            },
+            dismissButton = { TextButton(onClick = { showForm = false }) { Text("انصراف") } })
     }
 }
 
