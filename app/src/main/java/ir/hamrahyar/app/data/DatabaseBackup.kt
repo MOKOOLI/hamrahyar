@@ -11,11 +11,13 @@ import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
+import kotlinx.coroutines.sync.withLock
 
 object DatabaseBackup {
     private const val LATEST_DATABASE_VERSION = 13
 
-    suspend fun export(context: Context, database: HamrahYarDatabase, destination: Uri) {
+    suspend fun export(context: Context, database: HamrahYarDatabase, destination: Uri) =
+        DocumentAttachmentStore.storageMutex.withLock {
         val sqlite = database.openHelper.writableDatabase
         checkpoint(database, "پایگاه داده در حال استفاده است؛ کمی بعد دوباره پشتیبان‌گیری کن.")
         val archive = File(context.cacheDir, "hamrahyar-export-${UUID.randomUUID()}.hybackup")
@@ -71,10 +73,12 @@ object DatabaseBackup {
                     output.fd.sync()
                 }
             }
-            if (isArchive(temp)) {
-                restoreArchive(context, database, temp)
-            } else {
-                restoreSqlite(context, database, temp)
+            DocumentAttachmentStore.storageMutex.withLock {
+                if (isArchive(temp)) {
+                    restoreArchive(context, database, temp)
+                } else {
+                    restoreSqlite(context, database, temp)
+                }
             }
         } finally {
             temp.delete()
