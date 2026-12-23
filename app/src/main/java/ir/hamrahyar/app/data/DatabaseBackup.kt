@@ -36,6 +36,7 @@ object DatabaseBackup {
         val target = context.getDatabasePath("hamrahyar.db")
         val staged = File(target.parentFile, "hamrahyar.db.restore")
 
+        var databaseClosed = false
         try {
             context.contentResolver.openInputStream(sourceUri).use { input ->
                 requireNotNull(input) { "فایل پشتیبان قابل خواندن نیست." }
@@ -51,8 +52,17 @@ object DatabaseBackup {
                 output.fd.sync()
             }
 
+            // Flush committed WAL pages before closing. If checkpointing is busy,
+            // abort while the live database and its sidecars are still untouched.
+            database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+                require(cursor.moveToFirst() && cursor.getInt(0) == 0) {
+                    "پایگاه داده در حال استفاده است؛ بازیابی انجام نشد و اطلاعات فعلی حفظ شد."
+                }
+            }
+
             // Do not touch the live database until the staged backup passes validation.
             database.close()
+            databaseClosed = true
             File(target.path + "-wal").delete()
             File(target.path + "-shm").delete()
             File(target.path + "-journal").delete()
@@ -68,6 +78,7 @@ object DatabaseBackup {
             }
             HamrahYarDatabase.clearInstance()
         } finally {
+            if (databaseClosed) HamrahYarDatabase.clearInstance()
             temp.delete()
             staged.delete()
         }
