@@ -1,0 +1,21 @@
+package ir.hamrahyar.app.documents
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DocumentAttachmentStoreTest {
+    @Test
+    fun acceptsOnlyGeneratedBasenamesWithSupportedExtensions() {
+        assertTrue(DocumentAttachmentStore.isSafeStoredFileName("123e4567-e89b-12d3-a456-426614174000.pdf"))
+        assertTrue(DocumentAttachmentStore.isSafeStoredFileName("123e4567-e89b-12d3-a456-426614174000.webp"))
+        assertFalse(DocumentAttachmentStore.isSafeStoredFileName("../private.pdf"))
+        assertFalse(DocumentAttachmentStore.isSafeStoredFileName("123e4567-e89b-12d3-a456-426614174000.exe"))
+        assertFalse(DocumentAttachmentStore.isSafeStoredFileName("/tmp/123e4567-e89b-12d3-a456-426614174000.pdf"))
+    }
+
+    @Test
+    fun attachmentSizeLimitIsTwentyMegabytes() {
+        assertTrue(DocumentAttachmentStore.MAX_FILE_SIZE_BYTES == 20L * 1024L * 1024L)
+    }
+}
