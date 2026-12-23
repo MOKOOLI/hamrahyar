@@ -905,6 +905,11 @@ private fun LifeHubScreen(
         Text("همه امور زندگی در یک جا", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("اطلاعات این بخش روی همین دستگاه نگهداری می‌شود.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+        Text(
+            "توجه: نسخه پشتیبان فعلی فقط دیتابیس را ذخیره می‌کند؛ فایل‌های ضمیمه اسناد در آن نیستند و این فایل رمزگذاری نشده است.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { exportBackup.launch("hamrahyar-backup.db") }) { Text("پشتیبان‌گیری") }
             OutlinedButton(onClick = { showRestoreWarning = true }) {
