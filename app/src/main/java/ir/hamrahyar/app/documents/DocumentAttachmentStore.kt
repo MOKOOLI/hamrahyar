@@ -74,7 +74,7 @@ object DocumentAttachmentStore {
     }
 
     fun resolvePrivateFile(context: Context, attachment: DocumentAttachmentEntity): File {
-        require(attachment.storedFileName.matches(Regex("[a-f0-9-]{36}\\.(pdf|jpg|png|webp)"))) {
+        require(isSafeStoredFileName(attachment.storedFileName)) {
             "شناسه فایل پیوست معتبر نیست."
         }
         val root = File(context.filesDir, ATTACHMENT_DIRECTORY).canonicalFile
@@ -85,6 +85,26 @@ object DocumentAttachmentStore {
 
     fun deletePrivateFile(context: Context, attachment: DocumentAttachmentEntity): Boolean =
         resolvePrivateFile(context, attachment).delete()
+
+    fun verifyPrivateFile(context: Context, attachment: DocumentAttachmentEntity): File {
+        val file = resolvePrivateFile(context, attachment)
+        require(file.length() == attachment.sizeBytes) { "اندازه فایل پیوست تغییر کرده است." }
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        require(actual.equals(attachment.sha256, ignoreCase = true)) { "صحت فایل پیوست تأیید نشد." }
+        return file
+    }
+
+    internal fun isSafeStoredFileName(name: String): Boolean =
+        name.matches(Regex("[a-f0-9-]{36}\\.(pdf|jpg|png|webp)"))
 
     private fun hasExpectedSignature(file: File, mime: String): Boolean {
         val header = ByteArray(12)
