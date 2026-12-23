@@ -61,6 +61,7 @@ fun ShoppingHubScreen(
     var showTemplates by remember { mutableStateOf(false) }
     var showCreateList by remember { mutableStateOf(false) }
     var showAddItem by remember { mutableStateOf(false) }
+    var editingItemId by remember { mutableStateOf<Long?>(null) }
     var listName by remember { mutableStateOf("") }
     var itemName by remember { mutableStateOf("") }
     var quantity by remember { mutableStateOf("1") }
@@ -168,6 +169,7 @@ fun ShoppingHubScreen(
             }
             if (!showTemplates && selectedList.financialExpenseId == null) {
                 Button(onClick = {
+                    editingItemId = null
                     itemName = ""; quantity = "1"; unit = "عدد"; unitPrice = ""; category = "متفرقه"; validationError = null; showAddItem = true
                 }, modifier = Modifier.fillMaxWidth()) { Text("افزودن کالا") }
             }
@@ -205,10 +207,22 @@ fun ShoppingHubScreen(
                                         Text("جمع: ${ShoppingMath.lineTotal(item.quantity, price).toPersianDigits()} تومان", style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
-                                if (selectedList.financialExpenseId == null) {
-                                    TextButton(onClick = {
-                                        scope.launch(Dispatchers.IO) { database.shoppingDao().deleteItem(item.listId, item.id) }
-                                    }) { Text("حذف") }
+                                if (!showTemplates && selectedList.financialExpenseId == null) {
+                                    Column(horizontalAlignment = Alignment.End) {
+                                        TextButton(onClick = {
+                                            editingItemId = item.id
+                                            itemName = item.name
+                                            quantity = item.quantity.toString()
+                                            unit = item.unit
+                                            unitPrice = item.unitPriceToman?.toString().orEmpty()
+                                            category = item.category
+                                            validationError = null
+                                            showAddItem = true
+                                        }) { Text("ویرایش") }
+                                        TextButton(onClick = {
+                                            scope.launch(Dispatchers.IO) { database.shoppingDao().deleteItem(item.listId, item.id) }
+                                        }) { Text("حذف") }
+                                    }
                                 }
                             }
                         }
@@ -240,7 +254,7 @@ fun ShoppingHubScreen(
     if (showAddItem && selectedList != null) {
         AlertDialog(
             onDismissRequest = { showAddItem = false },
-            title = { Text("افزودن کالا") },
+            title = { Text(if (editingItemId == null) "افزودن کالا" else "ویرایش کالا") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = itemName, onValueChange = { itemName = it }, label = { Text("نام کالا") }, singleLine = true)
@@ -262,13 +276,27 @@ fun ShoppingHubScreen(
                         unitPrice.isNotBlank() && parsedPrice == null -> validationError = "قیمت واحد معتبر نیست."
                         else -> {
                             val listId = selectedList.id
+                            val itemId = editingItemId
                             scope.launch(Dispatchers.IO) {
-                                database.shoppingDao().insertItem(ShoppingItemEntity(
-                                    listId = listId, name = itemName.trim(), quantity = parsedQuantity,
-                                    unit = unit.trim(), unitPriceToman = parsedPrice, category = category.trim().ifBlank { "متفرقه" }
-                                ))
+                                if (itemId == null) {
+                                    database.shoppingDao().insertItem(ShoppingItemEntity(
+                                        listId = listId, name = itemName.trim(), quantity = parsedQuantity,
+                                        unit = unit.trim(), unitPriceToman = parsedPrice, category = category.trim().ifBlank { "متفرقه" }
+                                    ))
+                                } else {
+                                    val existing = shoppingItems.firstOrNull { it.id == itemId }
+                                    if (existing != null && existing.listId == listId) {
+                                        database.shoppingDao().updateItem(existing.copy(
+                                            name = itemName.trim(), quantity = parsedQuantity,
+                                            unit = unit.trim(), unitPriceToman = parsedPrice,
+                                            category = category.trim().ifBlank { "متفرقه" },
+                                            updatedAtMillis = System.currentTimeMillis()
+                                        ))
+                                    }
+                                }
                                 database.shoppingDao().updateList(selectedList.copy(updatedAtMillis = System.currentTimeMillis()))
                             }
+                            editingItemId = null
                             showAddItem = false
                         }
                     }
