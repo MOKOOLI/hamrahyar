@@ -32,6 +32,17 @@ class ShoppingMathTest {
         assertEquals(1, ShoppingMath.remainingCount(items))
     }
 
+    @Test
+    fun countsPurchasedItemsWithoutPositivePrices() {
+        val items = listOf(
+            item(name = "قیمت‌دار", quantity = 1, price = 12_000, purchased = true),
+            item(name = "بدون قیمت", quantity = 2, price = null, purchased = true),
+            item(name = "قیمت صفر", quantity = 1, price = 0, purchased = true),
+            item(name = "خریداری‌نشده", quantity = 1, price = null, purchased = false)
+        )
+        assertEquals(2, ShoppingMath.unpricedPurchasedCount(items))
+    }
+
     private fun item(
         name: String = "کالا",
         quantity: Long,
