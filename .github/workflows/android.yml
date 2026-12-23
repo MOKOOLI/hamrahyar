@@ -91,14 +91,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-linux-hw-accel: true
           script: |
-            set -euo pipefail
+            # The emulator action executes this script with /usr/bin/sh (POSIX), not Bash.
+            set -eu
             mkdir -p app/build/diagnostics
 
             wait_for_android_services() {
               for attempt in $(seq 1 60); do
                 state="$(adb get-state 2>/dev/null || true)"
                 boot_completed="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-                if [[ "$state" == "device" && "$boot_completed" == "1" ]] && adb shell cmd package list packages >/dev/null 2>&1 && adb shell cmd activity get-current-user >/dev/null 2>&1; then
+                if [ "$state" = "device" ] && [ "$boot_completed" = "1" ] && adb shell cmd package list packages >/dev/null 2>&1 && adb shell cmd activity get-current-user >/dev/null 2>&1; then
                   echo "Android emulator and package/activity services are ready."
                   return 0
                 fi
