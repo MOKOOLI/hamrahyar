@@ -24,6 +24,19 @@ class ShoppingFilterTest {
     }
 
     @Test
+    fun supportsNameCategoryAndPriceSortingWithoutMutatingSource() {
+        val expensive = item("شیر", "لبنیات").copy(unitPriceToman = 30_000L)
+        val bread = item("نان", "نان").copy(unitPriceToman = 5_000L)
+        val unspecified = item("چای", "نوشیدنی")
+        val source = listOf(expensive, bread, unspecified)
+
+        assertEquals(listOf(bread, unspecified, expensive), ShoppingFilter.sort(source, ShoppingSortOrder.NAME))
+        assertEquals(listOf(bread, expensive, unspecified), ShoppingFilter.sort(source, ShoppingSortOrder.CATEGORY))
+        assertEquals(listOf(bread, expensive, unspecified), ShoppingFilter.sort(source, ShoppingSortOrder.PRICE))
+        assertEquals(source, ShoppingFilter.sort(source, ShoppingSortOrder.DEFAULT))
+    }
+
+    @Test
     fun unmatchedQueryReturnsEmptyList() {
         assertEquals(emptyList<ShoppingItemEntity>(), ShoppingFilter.filter(listOf(item("نان", "خوراک")), "دارو"))
     }
