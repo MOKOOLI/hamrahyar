@@ -49,7 +49,7 @@ class DocumentExpirationWorker(
             val message = if (days == 0) {
                 "موعد انقضای این سند امروز است."
             } else {
-                "موعد انقضای این سند نزدیک است؛ $days روز پیش از انقضا."
+                "موعد انقضای این سند نزدیک است؛ ${DocumentReminderInput.formatPersianDigits(days)} روز پیش از انقضا."
             }
             val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification_document)
