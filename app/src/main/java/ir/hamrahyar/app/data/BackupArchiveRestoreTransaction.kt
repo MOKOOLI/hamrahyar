@@ -52,43 +52,48 @@ internal object BackupArchiveRestoreTransaction {
 
         val databaseBackup = File(rollbackDirectory, "database.sqlite")
         val attachmentsBackup = File(rollbackDirectory, "attachments")
-        var databaseBackedUp = false
-        var attachmentsBackedUp = false
-        var databaseInstalled = false
-        var attachmentsInstalled = false
+        // Capture the original state before the first move. Recovery below also inspects
+        // the filesystem because a process can fail after rename succeeds but before the
+        // corresponding in-memory flag/assignment is reached.
+        val hadOriginalDatabase = targetDatabase.exists()
+        val hadOriginalAttachments = targetAttachments.exists()
 
         try {
-            if (targetDatabase.exists()) {
+            if (hadOriginalDatabase) {
                 require(targetDatabase.isFile) { "مسیر دیتابیس مقصد یک فایل معتبر نیست." }
                 move(targetDatabase, databaseBackup)
-                databaseBackedUp = true
             }
-            if (targetAttachments.exists()) {
+            if (hadOriginalAttachments) {
                 require(targetAttachments.isDirectory) { "مسیر پیوست‌های مقصد یک پوشه معتبر نیست." }
                 move(targetAttachments, attachmentsBackup)
-                attachmentsBackedUp = true
             }
 
             move(stagedDatabase, targetDatabase)
-            databaseInstalled = true
             move(stagedAttachments, targetAttachments)
-            attachmentsInstalled = true
         } catch (replaceFailure: Exception) {
             try {
-                // Remove only resources installed by this transaction before restoring originals.
-                if (attachmentsInstalled) {
-                    require(!targetAttachments.exists() || delete(targetAttachments)) {
-                        "پاک‌سازی پوشه پیوست‌های جدید برای بازگردانی ناموفق بود."
-                    }
+                // A move may complete at the filesystem level and still fail before
+                // returning. Treat the rollback copy as the source of truth, not a flag
+                // assigned only after the call returns.
+                restoreOriginalResource(
+                    backup = attachmentsBackup,
+                    target = targetAttachments,
+                    staged = stagedAttachments,
+                    hadOriginal = hadOriginalAttachments,
+                    move = move,
+                    delete = delete
+                )
+                restoreOriginalResource(
+                    backup = databaseBackup,
+                    target = targetDatabase,
+                    staged = stagedDatabase,
+                    hadOriginal = hadOriginalDatabase,
+                    move = move,
+                    delete = delete
+                )
+                require(delete(rollbackDirectory) || !rollbackDirectory.exists()) {
+                    "پاک‌سازی نسخه اضطراری پس از بازگردانی ناموفق بود."
                 }
-                if (databaseInstalled) {
-                    require(!targetDatabase.exists() || delete(targetDatabase)) {
-                        "پاک‌سازی دیتابیس جدید برای بازگردانی ناموفق بود."
-                    }
-                }
-                if (attachmentsBackedUp) move(attachmentsBackup, targetAttachments)
-                if (databaseBackedUp) move(databaseBackup, targetDatabase)
-                delete(rollbackDirectory)
             } catch (rollbackFailure: Exception) {
                 throw RollbackFailedException(rollbackDirectory, replaceFailure).also {
                     it.addSuppressed(rollbackFailure)
@@ -100,6 +105,28 @@ internal object BackupArchiveRestoreTransaction {
         // Successful installation makes the rollback copies obsolete. If cleanup fails,
         // leave them in place rather than risking deletion of any installed user data.
         delete(rollbackDirectory)
+    }
+
+    private fun restoreOriginalResource(
+        backup: File,
+        target: File,
+        staged: File,
+        hadOriginal: Boolean,
+        move: (File, File) -> Unit,
+        delete: (File) -> Boolean
+    ) {
+        if (backup.exists()) {
+            require(!target.exists() || delete(target)) {
+                "پاک‌سازی داده جدید برای بازگردانی ناموفق بود."
+            }
+            move(backup, target)
+        } else if (!hadOriginal && !staged.exists() && target.exists()) {
+            // No original resource existed. The staged rename may nevertheless have
+            // completed before an exception was observed, so remove only that new target.
+            require(delete(target) || !target.exists()) {
+                "پاک‌سازی داده جدید برای بازگردانی ناموفق بود."
+            }
+        }
     }
 
     private fun moveOnSameFileSystem(source: File, destination: File) {
