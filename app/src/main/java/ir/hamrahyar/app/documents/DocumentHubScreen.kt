@@ -56,6 +56,7 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
     val documents by dao.observeActive().collectAsState(initial = emptyList())
     val attachmentDao = remember(database) { database.documentAttachmentDao() }
     val attachments by attachmentDao.observeAll().collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
     var attachmentTarget by remember { mutableStateOf<Long?>(null) }
     val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         val documentId = attachmentTarget
@@ -80,7 +81,6 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
             }
         }
     }
-    val scope = rememberCoroutineScope()
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
