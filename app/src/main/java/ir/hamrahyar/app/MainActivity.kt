@@ -130,6 +130,9 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     val context = LocalContext.current
     val tasks by database.taskDao().observeAll().collectAsState(initial = emptyList())
     val upcomingLifeEntries by database.lifeEntryDao().observePendingDue().collectAsState(initial = emptyList())
+    val expiringDocuments by database.documentDao().observeExpiring(
+        System.currentTimeMillis() + 30L * 24L * 60L * 60L * 1000L
+    ).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
     var showTaskDatePicker by remember { mutableStateOf(false) }
@@ -186,7 +189,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 NavigationBar {
                     NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 },
                         icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
-                        label = { Text("کارها") })
+                        label = { Text("امروز") })
                     NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
                         icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
                         label = { Text("تقویم") })
@@ -255,6 +258,28 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     SummaryCard("کارهای باقی‌مانده", tasks.count { !it.isDone }.toString(), Modifier.weight(1f))
                     SummaryCard("انجام‌شده", tasks.count { it.isDone }.toString(), Modifier.weight(1f))
+                }
+                if (expiringDocuments.isNotEmpty()) {
+                    Card(shape = RoundedCornerShape(14.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("اسناد نیازمند پیگیری", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${expiringDocuments.size} سند منقضی‌شده یا دارای موعد انقضا در ۳۰ روز آینده",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                                Text(
+                                    expiringDocuments.take(2).joinToString("، ") { it.title },
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                            TextButton(onClick = { selectedTab = 5 }) { Text("اسناد") }
+                        }
+                    }
                 }
                 if (upcomingLifeEntries.isNotEmpty()) {
                     Text("موعدهای نزدیک زندگی", style = MaterialTheme.typography.titleMedium,
