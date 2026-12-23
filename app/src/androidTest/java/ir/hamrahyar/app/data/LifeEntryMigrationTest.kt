@@ -64,4 +64,70 @@ class LifeEntryMigrationTest {
             context.deleteDatabase("migration-v8-test.db")
         }
     }
+
+    @Test
+    fun migrationNineToTenCreatesCommunicationsTableWithoutChangingExistingEntries() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val callback = object : SupportSQLiteOpenHelper.Callback(9) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE life_entries (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        module TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        details TEXT NOT NULL,
+                        amountToman INTEGER,
+                        dueAtMillis INTEGER,
+                        isDone INTEGER NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        repeatIntervalDays INTEGER,
+                        reminderType TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """INSERT INTO life_entries
+                       (id, module, title, details, isDone, createdAtMillis, reminderType)
+                       VALUES (77, 'شخصی', 'رکورد موجود', '', 0, 1800000000000, 'general')"""
+                )
+            }
+
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name("migration-v9-test.db")
+                .callback(callback)
+                .build()
+        )
+
+        try {
+            val db = helper.writableDatabase
+            HamrahYarDatabase.MIGRATION_9_10.migrate(db)
+            db.query("SELECT id, title FROM life_entries WHERE id = 77").use { cursor ->
+                check(cursor.moveToFirst()) { "رکورد قبلی در مهاجرت حذف شده است" }
+                assertEquals(77L, cursor.getLong(0))
+                assertEquals("رکورد موجود", cursor.getString(1))
+            }
+            db.query(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'scheduled_communications'"
+            ).use { cursor ->
+                assertTrue("جدول ارتباطات زمان‌بندی‌شده ساخته نشده است", cursor.moveToFirst())
+            }
+            db.query("PRAGMA table_info(scheduled_communications)").use { cursor ->
+                val columns = mutableSetOf<String>()
+                while (cursor.moveToNext()) columns += cursor.getString(1)
+                assertTrue(columns.containsAll(setOf(
+                    "recipientName", "destination", "channel", "subject", "body",
+                    "scheduledAtMillis", "timeZoneId", "status", "relatedLifeEntryId",
+                    "createdAtMillis", "updatedAtMillis"
+                )))
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase("migration-v9-test.db")
+        }
+    }
+
 }
