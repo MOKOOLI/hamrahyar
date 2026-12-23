@@ -75,6 +75,7 @@ class ReminderWorker(
                     putExtra(KEY_TITLE, title)
                     putExtra(KEY_MESSAGE, message)
                     putExtra(KEY_NOTIFICATION_ID, notificationId)
+                    putExtra(ReminderActionReceiver.EXTRA_REMINDER_ID, reminderId)
                     putExtra(KEY_SOUND_PRESET, soundPreset)
                     putExtra(KEY_VIBRATION_PATTERN, vibrationPattern)
                     putExtra(KEY_CUSTOM_SOUND_URI, customSoundUri)
