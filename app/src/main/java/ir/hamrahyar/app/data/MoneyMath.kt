@@ -17,6 +17,9 @@ object MoneyMath {
     fun subtract(left: Long, right: Long): Long =
         BigInteger.valueOf(left).subtract(BigInteger.valueOf(right)).coerceToLong()
 
+    fun remainingBalance(amount: Long, paid: Long): Long =
+        subtract(amount, paid).coerceAtLeast(0L)
+
     fun outstandingTotal(
         obligations: Iterable<ObligationEntity>,
         payments: Iterable<ObligationPaymentEntity>
