@@ -28,6 +28,9 @@ abstract class HamrahYarDatabase : RoomDatabase() {
         val list = shoppingDao().findList(listId) ?: return@withTransaction false
         if (list.isTemplate || list.isArchived || list.financialExpenseId != null) return@withTransaction false
         val purchased = shoppingDao().getItems(listId).filter { it.isPurchased }
+        if (purchased.isEmpty() || purchased.any { it.quantity <= 0L || it.unitPriceToman == null || it.unitPriceToman <= 0L }) {
+            return@withTransaction false
+        }
         val total = ShoppingMath.total(purchased)
         if (total <= 0L) return@withTransaction false
         val expenseId = expenseDao().insert(
