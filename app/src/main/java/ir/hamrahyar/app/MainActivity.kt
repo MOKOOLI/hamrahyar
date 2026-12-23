@@ -337,6 +337,24 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                             Text(dueAtMillis?.let { "موعد: ${PersianDateFormatter.format(it)}" }
                                 ?: "افزودن موعد و یادآوری")
                         }
+                        OutlinedButton(enabled = dueAtMillis != null, onClick = {
+                            val base = dueAtMillis ?: System.currentTimeMillis()
+                            val calendar = java.util.Calendar.getInstance().apply { timeInMillis = base }
+                            TimePickerDialog(context, { _, hour, minute ->
+                                val updated = java.util.Calendar.getInstance().apply {
+                                    timeInMillis = base
+                                    set(java.util.Calendar.HOUR_OF_DAY, hour)
+                                    set(java.util.Calendar.MINUTE, minute)
+                                    set(java.util.Calendar.SECOND, 0)
+                                    set(java.util.Calendar.MILLISECOND, 0)
+                                }
+                                dueAtMillis = updated.timeInMillis
+                            }, calendar.get(java.util.Calendar.HOUR_OF_DAY),
+                                calendar.get(java.util.Calendar.MINUTE), true).show()
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(dueAtMillis?.let { "ساعت یادآوری: ${formatPersianTime(it)}" }
+                                ?: "ابتدا تاریخ را انتخاب کن")
+                        }
                     }
                 },
                 confirmButton = {
@@ -389,7 +407,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 initialMillis = dueAtMillis,
                 minimumMillis = System.currentTimeMillis(),
                 onDismiss = { showTaskDatePicker = false },
-                onDateSelected = { selected -> dueAtMillis = selected; showTaskDatePicker = false }
+                onDateSelected = { selected -> dueAtMillis = mergeDateAndTime(selected, dueAtMillis); showTaskDatePicker = false }
             )
         }
     }
