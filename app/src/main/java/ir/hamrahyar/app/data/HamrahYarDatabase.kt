@@ -28,7 +28,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
             ?: return@withTransaction false
         if (obligation.isSettled) return@withTransaction false
         val paid = obligationPaymentDao().totalPaid(obligationId)
-        val remaining = (obligation.amountToman - paid).coerceAtLeast(0L)
+        val remaining = MoneyMath.remainingBalance(obligation.amountToman, paid)
         if (remaining == 0L || amountToman > remaining) return@withTransaction false
 
         obligationPaymentDao().insert(
