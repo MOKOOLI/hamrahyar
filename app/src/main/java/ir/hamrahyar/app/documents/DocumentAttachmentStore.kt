@@ -3,6 +3,7 @@ package ir.hamrahyar.app.documents
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import ir.hamrahyar.app.data.BackupArchiveCodec
 import ir.hamrahyar.app.data.DocumentAttachmentEntity
 import java.io.File
 import java.io.FileInputStream
@@ -136,16 +137,18 @@ object DocumentAttachmentStore {
         name.matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(pdf|jpg|png|webp)"))
 
     private fun hasExpectedSignature(file: File, mime: String): Boolean {
-        val header = ByteArray(12)
-        val count = FileInputStream(file).use { it.read(header) }
+        // Reuse the short-read-safe header reader used by backup validation.
+        val header = FileInputStream(file).use { BackupArchiveCodec.readHeader(it, 12) }
         return when (mime) {
-            "application/pdf" -> count >= 5 && String(header, 0, 5, Charsets.US_ASCII) == "%PDF-"
-            "image/jpeg" -> count >= 3 && header[0] == 0xFF.toByte() &&
+            "application/pdf" -> header.size >= 5 &&
+                String(header, 0, 5, Charsets.US_ASCII) == "%PDF-"
+            "image/jpeg" -> header.size >= 3 && header[0] == 0xFF.toByte() &&
                 header[1] == 0xD8.toByte() && header[2] == 0xFF.toByte()
-            "image/png" -> count >= 8 && header.copyOfRange(0, 8).contentEquals(
+            "image/png" -> header.size >= 8 && header.copyOfRange(0, 8).contentEquals(
                 byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
             )
-            "image/webp" -> count >= 12 && String(header, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+            "image/webp" -> header.size >= 12 &&
+                String(header, 0, 4, Charsets.US_ASCII) == "RIFF" &&
                 String(header, 8, 4, Charsets.US_ASCII) == "WEBP"
             else -> false
         }
