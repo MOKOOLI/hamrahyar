@@ -25,4 +25,8 @@ object ShoppingMath {
 
     fun remainingCount(items: Iterable<ShoppingItemEntity>): Int =
         items.count { !it.isPurchased }
+
+    /** Purchased items without a positive unit price cannot be fully posted to finance. */
+    fun unpricedPurchasedCount(items: Iterable<ShoppingItemEntity>): Int =
+        items.count { it.isPurchased && (it.unitPriceToman == null || it.unitPriceToman <= 0L) }
 }
