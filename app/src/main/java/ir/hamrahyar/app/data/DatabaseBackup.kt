@@ -16,32 +16,45 @@ object DatabaseBackup {
     private const val LATEST_DATABASE_VERSION = 13
 
     suspend fun export(context: Context, database: HamrahYarDatabase, destination: Uri) {
+        val sqlite = database.openHelper.writableDatabase
         checkpoint(database, "پایگاه داده در حال استفاده است؛ کمی بعد دوباره پشتیبان‌گیری کن.")
-        val source = context.getDatabasePath("hamrahyar.db")
-        require(source.isFile && source.length() > 0L) {
-            "پایگاه داده برای پشتیبان‌گیری پیدا نشد."
-        }
-
         val archive = File(context.cacheDir, "hamrahyar-export-${UUID.randomUUID()}.hybackup")
         try {
-            val records = database.documentAttachmentDao().getAll().map { attachment ->
-                BackupArchiveCodec.AttachmentRecord(
-                    storedFileName = attachment.storedFileName,
-                    mimeType = attachment.mimeType,
-                    sizeBytes = attachment.sizeBytes,
-                    sha256 = attachment.sha256
+            // Hold a write transaction while the database file and attachment manifest are
+            // copied. This prevents a concurrent Room writer from changing the DB snapshot
+            // after the WAL checkpoint but before the archive is complete.
+            sqlite.beginTransaction()
+            try {
+                val source = context.getDatabasePath("hamrahyar.db")
+                require(source.isFile && source.length() > 0L) {
+                    "پایگاه داده برای پشتیبان‌گیری پیدا نشد."
+                }
+                val records = mutableListOf<BackupArchiveCodec.AttachmentRecord>()
+                sqlite.query(
+                    "SELECT storedFileName, mimeType, sizeBytes, sha256 FROM document_attachments"
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        records += BackupArchiveCodec.AttachmentRecord(
+                            storedFileName = cursor.getString(0),
+                            mimeType = cursor.getString(1),
+                            sizeBytes = cursor.getLong(2),
+                            sha256 = cursor.getString(3)
+                        )
+                    }
+                }
+                BackupArchiveCodec.write(
+                    databaseFile = source,
+                    attachmentDirectory = File(context.filesDir, DocumentAttachmentStore.ATTACHMENT_DIRECTORY),
+                    attachments = records,
+                    destination = archive
                 )
-            }
-            BackupArchiveCodec.write(
-                databaseFile = source,
-                attachmentDirectory = File(context.filesDir, DocumentAttachmentStore.ATTACHMENT_DIRECTORY),
-                attachments = records,
-                destination = archive
-            )
-            context.contentResolver.openOutputStream(destination, "wt").use { output ->
-                requireNotNull(output) { "امکان نوشتن فایل پشتیبان وجود ندارد." }
-                FileInputStream(archive).use { input -> input.copyTo(output) }
-                output.flush()
+                context.contentResolver.openOutputStream(destination, "wt").use { output ->
+                    requireNotNull(output) { "امکان نوشتن فایل پشتیبان وجود ندارد." }
+                    FileInputStream(archive).use { input -> input.copyTo(output) }
+                    output.flush()
+                }
+            } finally {
+                sqlite.endTransaction()
             }
         } finally {
             archive.delete()
@@ -70,6 +83,7 @@ object DatabaseBackup {
 
     private fun restoreSqlite(context: Context, database: HamrahYarDatabase, temp: File) {
         validateBackup(context, temp)
+        rejectRawBackupWithMissingAttachments(temp)
         val target = context.getDatabasePath("hamrahyar.db")
         val staged = File(target.parentFile, "hamrahyar.db.restore")
         val rollback = File(target.parentFile, "hamrahyar.db.rollback")
@@ -181,6 +195,22 @@ object DatabaseBackup {
             stagedDatabase.delete()
             stagedAttachments.deleteRecursively()
             if (!preserveRollback) rollbackDirectory.deleteRecursively()
+        }
+    }
+
+    private fun rejectRawBackupWithMissingAttachments(file: File) {
+        if (sqliteVersion(file) < LATEST_DATABASE_VERSION) return
+        val backup = SQLiteDatabase.openDatabase(
+            file.absolutePath, null, SQLiteDatabase.OPEN_READONLY
+        )
+        try {
+            backup.rawQuery("SELECT COUNT(*) FROM document_attachments", null).use { cursor ->
+                require(cursor.moveToFirst() && cursor.getLong(0) == 0L) {
+                    "این نسخه پشتیبان قدیمی فقط اطلاعات دیتابیس را دارد و فایل‌های ضمیمه را شامل نمی‌شود؛ برای بازیابی این سندها از آرشیو کامل جدید استفاده کن."
+                }
+            }
+        } finally {
+            backup.close()
         }
     }
 
