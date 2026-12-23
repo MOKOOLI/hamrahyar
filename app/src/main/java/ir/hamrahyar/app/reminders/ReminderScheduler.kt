@@ -57,10 +57,11 @@ object ReminderScheduler {
                 firstDueAtMillis, rule, now, anchorDay = anchorDay, anchorMonth = anchorMonth
             )
         }
-        // Remove any stale scheduled occurrence before rebuilding the recurring reminder.
-        WorkManager.getInstance(context).cancelAllWorkByTag("recurring-reminder-$reminderId")
+        // A stable unique-work name atomically replaces the previous chain.
+        // A separate asynchronous tag cancellation can race with the new enqueue.
         enqueueRecurringOccurrence(
-            context, reminderId, title, nextDue, rule, message, anchorDay, anchorMonth
+            context, reminderId, title, nextDue, rule, message, anchorDay, anchorMonth,
+            ExistingWorkPolicy.REPLACE
         )
     }
 
@@ -79,7 +80,8 @@ object ReminderScheduler {
             anchorDay = anchorDay, anchorMonth = anchorMonth
         )
         enqueueRecurringOccurrence(
-            context, reminderId, title, nextDue, rule, message, anchorDay, anchorMonth
+            context, reminderId, title, nextDue, rule, message, anchorDay, anchorMonth,
+            ExistingWorkPolicy.APPEND_OR_REPLACE
         )
     }
 
@@ -113,15 +115,14 @@ object ReminderScheduler {
             .build()
 
         WorkManager.getInstance(context).enqueueUniqueWork(
-            "$tag-$dueAtMillis",
-            ExistingWorkPolicy.REPLACE,
+            tag,
+            existingWorkPolicy,
             request
         )
     }
 
     fun cancel(context: Context, taskId: Long) {
         WorkManager.getInstance(context).cancelUniqueWork("task-reminder-$taskId")
-        WorkManager.getInstance(context).cancelAllWorkByTag("recurring-reminder-$taskId")
         WorkManager.getInstance(context).cancelUniqueWork("recurring-reminder-$taskId")
     }
 
