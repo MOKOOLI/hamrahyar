@@ -30,7 +30,7 @@ interface ShoppingDao {
     suspend fun updateList(list: ShoppingListEntity)
 
     @Query("UPDATE shopping_lists SET isArchived = 1, updatedAtMillis = :updatedAt WHERE id = :listId")
-    suspend fun archiveList(listId: Long, updatedAt: Long = System.currentTimeMillis()): Int
+    suspend fun archiveList(listId: Long, updatedAt: Long): Int
 
     @Query("DELETE FROM shopping_lists WHERE id = :listId")
     suspend fun deleteList(listId: Long): Int
