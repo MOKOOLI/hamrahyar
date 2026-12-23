@@ -40,6 +40,18 @@ class DatabaseBackupTest {
                 "فایل ساخته‌شده توسط Room باید پس از اعتبارسنجی schema پذیرفته شود: ${result.exceptionOrNull()}",
                 result.isSuccess
             )
+            SQLiteDatabase.openDatabase(
+                backupFile.absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READONLY
+            ).use { backup ->
+                backup.rawQuery(
+                    "SELECT title FROM tasks WHERE title = ?",
+                    arrayOf("آزمون پشتیبان واقعی")
+                ).use { cursor ->
+                    assertTrue("رکورد نمونه باید در فایل پشتیبان باقی مانده باشد", cursor.moveToFirst())
+                }
+            }
         } finally {
             database.close()
             context.deleteDatabase(databaseName)
