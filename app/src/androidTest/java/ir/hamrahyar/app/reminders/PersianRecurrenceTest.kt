@@ -121,4 +121,54 @@ class PersianRecurrenceTest {
         assertEquals(2, fields.get(Calendar.MONTH))
         assertEquals(30, fields.get(Calendar.DAY_OF_MONTH))
     }
+
+    @Test
+    fun dailyMissedOccurrencesAdvanceBeyondNow() {
+        val first = persian(1404, 0, 1, 8, 15)
+        val after = persian(1404, 0, 12, 10, 0)
+        val next = PersianRecurrence.nextOccurrenceAfter(
+            first, PersianRepeatRule.DAILY, after, utc
+        )
+        assertTrue(next > after)
+        val actual = fields(next)
+        assertEquals(1404, actual.get(Calendar.YEAR))
+        assertEquals(0, actual.get(Calendar.MONTH))
+        assertEquals(13, actual.get(Calendar.DAY_OF_MONTH))
+        assertEquals(8, actual.get(Calendar.HOUR_OF_DAY))
+        assertEquals(15, actual.get(Calendar.MINUTE))
+    }
+
+    @Test
+    fun weeklyMissedOccurrencesAdvanceByWholeWeeks() {
+        val first = persian(1404, 0, 1, 7, 45)
+        val after = persian(1404, 1, 10, 9, 0)
+        val next = PersianRecurrence.nextOccurrenceAfter(
+            first, PersianRepeatRule.WEEKLY, after, utc
+        )
+        assertTrue(next > after)
+        val actual = fields(next)
+        assertEquals(1404, actual.get(Calendar.YEAR))
+        assertEquals(1, actual.get(Calendar.MONTH))
+        assertEquals(12, actual.get(Calendar.DAY_OF_MONTH))
+        assertEquals(7, actual.get(Calendar.HOUR_OF_DAY))
+        assertEquals(45, actual.get(Calendar.MINUTE))
+    }
+
+    @Test
+    fun dailyRecurrencePreservesLocalClockAcrossDstStart() {
+        val zone = TimeZone.getTimeZone("America/Los_Angeles")
+        val beforeDst = Calendar.getInstance(zone).apply {
+            clear()
+            set(2026, java.util.Calendar.MARCH, 7, 9, 30, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val nextTimestamp = PersianRecurrence.nextOccurrence(
+            beforeDst, PersianRepeatRule.DAILY, zone
+        )
+        val next = Calendar.getInstance(zone).apply { timeInMillis = nextTimestamp }
+        assertEquals(8, next.get(java.util.Calendar.DAY_OF_MONTH))
+        assertEquals(9, next.get(java.util.Calendar.HOUR_OF_DAY))
+        assertEquals(30, next.get(java.util.Calendar.MINUTE))
+    }
+
 }
