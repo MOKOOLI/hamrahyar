@@ -56,11 +56,14 @@ class PersianRecurrenceTest {
         )
         assertEquals(30, fields(clamped).get(Calendar.DAY_OF_MONTH))
 
-        val following = PersianRecurrence.nextOccurrence(
-            clamped, PersianRepeatRule.MONTHLY, utc, anchorDay = 31, anchorMonth = 5
-        )
-        assertEquals(1404, fields(following).get(Calendar.YEAR))
-        assertEquals(7, fields(following).get(Calendar.MONTH))
+        var following = clamped
+        repeat(6) {
+            following = PersianRecurrence.nextOccurrence(
+                following, PersianRepeatRule.MONTHLY, utc, anchorDay = 31, anchorMonth = 5
+            )
+        }
+        assertEquals(1405, fields(following).get(Calendar.YEAR))
+        assertEquals(0, fields(following).get(Calendar.MONTH))
         assertEquals(31, fields(following).get(Calendar.DAY_OF_MONTH))
     }
 
