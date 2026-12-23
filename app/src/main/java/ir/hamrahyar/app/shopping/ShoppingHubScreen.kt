@@ -41,6 +41,7 @@ import ir.hamrahyar.app.data.ShoppingItemEntity
 import ir.hamrahyar.app.data.ShoppingListEntity
 import ir.hamrahyar.app.data.ShoppingMath
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,7 +75,7 @@ fun ShoppingHubScreen(
             selectedListId = visibleLists.firstOrNull()?.id
         }
     }
-    val itemsFlow = remember(selectedListId) {
+    val itemsFlow: Flow<List<ShoppingItemEntity>> = remember(selectedListId) {
         selectedListId?.let { database.shoppingDao().observeItems(it) } ?: flowOf(emptyList())
     }
     val shoppingItems by itemsFlow.collectAsState(initial = emptyList())
