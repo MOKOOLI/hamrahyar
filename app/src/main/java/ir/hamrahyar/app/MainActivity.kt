@@ -275,6 +275,50 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 ) {
                     Icon(Icons.Default.Add, contentDescription = "ثبت کار جدید")
                 }
+            }
+        ) { padding ->
+            Column(
+                modifier = Modifier.fillMaxSize().padding(padding)
+                    .padding(horizontal = 20.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE2F3F0))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFF087F72),
+                            modifier = Modifier.padding(1.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.AutoAwesome,
+                                contentDescription = "نشان همراه‌یار",
+                                tint = Color.White,
+                                modifier = Modifier.padding(11.dp)
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "همراه‌یار",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF064B43)
+                            )
+                            Text(
+                                "همراه هوشمند زندگی روزمره",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF47736D)
+                            )
+                        }
+                    }
+                }
                 if (selectedTab == 2) {
                     FinanceScreen(database, Modifier.weight(1f))
                 } else if (selectedTab == 3) {
@@ -489,7 +533,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                     database.taskDao().update(
                                         existing.copy(title = title, category = category,
                                             priority = priority, dueAtMillis = due)
-                                    )                                    existing.id
+                                    )
+                                    existing.id
                                 }
                             }
                             if (due != null) scheduleReminder(id, title, due)
@@ -748,7 +793,8 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                     editingTransactionId = null
                     editingSpentAtMillis = null
                     title = ""
-                    amount = ""                    category = "خوراک"
+                    amount = ""
+                    category = "خوراک"
                     transactionType = "هزینه"
                     showDialog = false
                 }) { Text("انصراف") }
@@ -1007,7 +1053,8 @@ private fun LifeHubScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { showExportPasswordDialog = true }) { Text("پشتیبان‌گیری رمزگذاری‌شده") }
             OutlinedButton(onClick = { showRestoreWarning = true }) {
-                Text("بازیابی اطلاعات")            }
+                Text("بازیابی اطلاعات")
+            }
         }
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(modules) { module ->
@@ -1266,7 +1313,8 @@ private fun LifeHubScreen(
                         }
                     }
                     title = ""; details = ""; amount = ""; dueAt = null; repeatIntervalDays = null; reminderType = ReminderType.GENERAL; showForm = false
-                }) { Text("ذخیره") }            },
+                }) { Text("ذخیره") }
+            },
             dismissButton = { TextButton(onClick = { showForm = false }) { Text("انصراف") } })
     }
     if (showDatePicker) {
