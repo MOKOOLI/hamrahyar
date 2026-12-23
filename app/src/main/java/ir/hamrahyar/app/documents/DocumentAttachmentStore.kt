@@ -86,6 +86,32 @@ object DocumentAttachmentStore {
     fun deletePrivateFile(context: Context, attachment: DocumentAttachmentEntity): Boolean =
         resolvePrivateFile(context, attachment).delete()
 
+    /**
+     * Removes only generated attachment files that have no Room metadata.
+     * Unknown filenames and directories are left untouched.
+     */
+    fun removeOrphanedPrivateFiles(context: Context, knownStoredNames: Set<String>): Int {
+        val directory = File(context.filesDir, ATTACHMENT_DIRECTORY)
+        if (!directory.isDirectory) return 0
+        val orphans = findOrphanedStoredNames(
+            directory.listFiles()?.filter { it.isFile }?.map { it.name }.orEmpty(),
+            knownStoredNames
+        )
+        return orphans.count { name ->
+            if (!isSafeStoredFileName(name)) false
+            else File(directory, name).canonicalFile.let { file ->
+                file.parentFile == directory.canonicalFile && file.isFile && file.delete()
+            }
+        }
+    }
+
+    internal fun findOrphanedStoredNames(
+        diskNames: List<String>,
+        knownStoredNames: Set<String>
+    ): List<String> = diskNames.filter { name ->
+        isSafeStoredFileName(name) && name !in knownStoredNames
+    }
+
     fun verifyPrivateFile(context: Context, attachment: DocumentAttachmentEntity): File {
         val file = resolvePrivateFile(context, attachment)
         require(file.length() == attachment.sizeBytes) { "اندازه فایل پیوست تغییر کرده است." }
