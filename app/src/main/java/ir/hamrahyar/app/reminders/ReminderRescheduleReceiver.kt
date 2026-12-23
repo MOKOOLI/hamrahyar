@@ -34,6 +34,9 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                     val dueAt = task.dueAtMillis ?: return@forEach
                     ReminderScheduler.schedule(appContext, task.id, task.title, dueAt)
                 }
+                database.scheduledCommunicationDao().getPendingScheduled().forEach { communication ->
+                    CommunicationScheduler.schedule(appContext, communication)
+                }
                 database.lifeEntryDao().getPendingReminders().forEach { entry ->
                     val dueAt = entry.dueAtMillis ?: return@forEach
                     val reminderId = LIFE_REMINDER_BASE + entry.id
