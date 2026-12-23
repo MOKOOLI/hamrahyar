@@ -17,14 +17,15 @@ class ShoppingFilterTest {
     }
 
     @Test
-    fun normalizesArabicLettersAndPersianHalfSpace() {
+    fun normalizesArabicLettersAndPersianSpacing() {
         val items = listOf(item("ماست پرچرب", "لبنیات"))
         assertEquals(items, ShoppingFilter.filter(items, "لبنيات"))
         assertEquals(items, ShoppingFilter.filter(items, "ماستپرچرب"))
+        assertEquals(items, ShoppingFilter.filter(items, "ماست‌پرچرب"))
     }
 
     @Test
-    fun supportsNameCategoryAndPriceSortingWithoutMutatingSource() {
+    fun supportsDeterministicPersianNameCategoryAndPriceSortingWithoutMutatingSource() {
         val expensive = item("شیر", "لبنیات").copy(unitPriceToman = 30_000L)
         val bread = item("نان", "نان").copy(unitPriceToman = 5_000L)
         val unspecified = item("چای", "نوشیدنی")

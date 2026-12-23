@@ -1,12 +1,13 @@
 package ir.hamrahyar.app.data
 
-import java.text.Collator
-import java.util.Locale
+import kotlinx.coroutines.flow.Flow
 
-/** Persian-aware local filtering for shopping items; no network or database writes. */
+/** Persian-aware local filtering and deterministic sorting; independent of host ICU/locale versions. */
 enum class ShoppingSortOrder { DEFAULT, NAME, CATEGORY, PRICE }
 
 object ShoppingFilter {
+    private const val PERSIAN_ALPHABET = "اآبپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی"
+
     fun filter(items: List<ShoppingItemEntity>, query: String): List<ShoppingItemEntity> {
         val normalizedQuery = normalize(query)
         if (normalizedQuery.isEmpty()) return items
@@ -17,12 +18,11 @@ object ShoppingFilter {
     }
 
     fun sort(items: List<ShoppingItemEntity>, order: ShoppingSortOrder): List<ShoppingItemEntity> {
-        val persianCollator = Collator.getInstance(Locale("fa"))
         val byName = Comparator<ShoppingItemEntity> { left, right ->
-            persianCollator.compare(normalize(left.name), normalize(right.name))
+            comparePersian(normalize(left.name), normalize(right.name))
         }
         val byCategory = Comparator<ShoppingItemEntity> { left, right ->
-            persianCollator.compare(normalize(left.category), normalize(right.category))
+            comparePersian(normalize(left.category), normalize(right.category))
         }
         return when (order) {
             ShoppingSortOrder.DEFAULT -> items
@@ -36,12 +36,30 @@ object ShoppingFilter {
         }
     }
 
+    private fun comparePersian(left: String, right: String): Int {
+        val sharedLength = minOf(left.length, right.length)
+        for (index in 0 until sharedLength) {
+            val leftChar = left[index]
+            val rightChar = right[index]
+            if (leftChar == rightChar) continue
+            val leftRank = PERSIAN_ALPHABET.indexOf(leftChar)
+            val rightRank = PERSIAN_ALPHABET.indexOf(rightChar)
+            val comparison = when {
+                leftRank >= 0 && rightRank >= 0 -> leftRank.compareTo(rightRank)
+                leftRank >= 0 -> -1
+                rightRank >= 0 -> 1
+                else -> leftChar.compareTo(rightChar)
+            }
+            if (comparison != 0) return comparison
+        }
+        return left.length.compareTo(right.length)
+    }
+
     private fun normalize(value: String): String = value
-        .lowercase(Locale.ROOT)
+        .lowercase()
         .replace('ك', 'ک')
         .replace('ي', 'ی')
         .replace('ى', 'ی')
         .replace("ـ", "")
-        .replace("\u200c", "")
-        .trim()
+        .filterNot { it.isWhitespace() || it == '\u200c' }
 }
