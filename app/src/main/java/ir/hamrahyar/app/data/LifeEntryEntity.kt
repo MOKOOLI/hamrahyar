@@ -1,5 +1,6 @@
 package ir.hamrahyar.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -13,5 +14,6 @@ data class LifeEntryEntity(
     val dueAtMillis: Long? = null,
     val isDone: Boolean = false,
     val repeatIntervalDays: Int? = null,
+    @ColumnInfo(defaultValue = "'general'") val reminderType: String = "general",
     val createdAtMillis: Long = System.currentTimeMillis()
 )
