@@ -3,6 +3,7 @@ package ir.hamrahyar.app.reminders
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
@@ -81,6 +82,9 @@ class ReminderActionReceiver : BroadcastReceiver() {
                 WorkManager.getInstance(context.applicationContext)
                     .cancelUniqueWork("snoozed-reminder-$notificationId")
                 NotificationManagerCompat.from(context.applicationContext).cancel(notificationId)
+            } catch (error: Exception) {
+                // Keep the scheduled reminder intact if persistence fails; the user can retry.
+                Log.e("ReminderAction", "ثبت انجام یادآوری با خطا روبه‌رو شد.", error)
             } finally {
                 pendingResult.finish()
             }
