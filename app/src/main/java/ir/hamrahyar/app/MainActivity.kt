@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -75,6 +76,7 @@ import ir.hamrahyar.app.data.LifeEntryEntity
 import ir.hamrahyar.app.data.TaskEntity
 import ir.hamrahyar.app.reminders.ReminderScheduler
 import ir.hamrahyar.app.reminders.ScheduledCommunicationsScreen
+import ir.hamrahyar.app.documents.DocumentHubScreen
 import ir.hamrahyar.app.reminders.ReminderType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -197,6 +199,9 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 },
                         icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
                         label = { Text("ارتباطات") })
+                    NavigationBarItem(selected = selectedTab == 5, onClick = { selectedTab = 5 },
+                        icon = { Icon(Icons.Default.Description, contentDescription = null) },
+                        label = { Text("اسناد") })
                 }
             },
             floatingActionButton = {
@@ -231,6 +236,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     )
                 } else if (selectedTab == 4) {
                     ScheduledCommunicationsScreen(database, Modifier.weight(1f))
+                } else if (selectedTab == 5) {
+                    DocumentHubScreen(database, Modifier.weight(1f))
                 } else if (selectedTab == 1) {
                     CalendarScreen(tasks, Modifier.weight(1f))
                 } else {
