@@ -25,7 +25,7 @@ class DatabaseBackupTest {
             database.openHelper.writableDatabase
             database.taskDao().insert(TaskEntity(title = "رکورد آزمایشی پشتیبان"))
             val shoppingListId = database.shoppingDao().insertList(
-                ShoppingListEntity(name = "فهرست نسخه ۱۴")
+                ShoppingListEntity(name = "فهرست نسخه ۱۵")
             )
             database.shoppingDao().insertItem(
                 ShoppingItemEntity(
@@ -60,7 +60,7 @@ class DatabaseBackupTest {
                     "SELECT name, quantity, unitPriceToman FROM shopping_items WHERE name = ?",
                     arrayOf("کالای پشتیبان")
                 ).use { cursor ->
-                    assertTrue("داده هاب خرید باید در پشتیبان نسخه ۱۴ حفظ شود", cursor.moveToFirst())
+                    assertTrue("داده هاب خرید باید در پشتیبان نسخه ۱۵ حفظ شود", cursor.moveToFirst())
                     assertEquals(3L, cursor.getLong(1))
                     assertEquals(12_000L, cursor.getLong(2))
                 }
@@ -147,15 +147,15 @@ class DatabaseBackupTest {
     }
 
     @Test
-    fun rejectsBackupWithFutureDatabaseVersionFifteen() {
+    fun rejectsBackupWithFutureDatabaseVersionSixteen() {
         val file = File(context.cacheDir, "backup-future-${UUID.randomUUID()}.db")
         val db = SQLiteDatabase.openOrCreateDatabase(file, null)
-        db.version = 15
+        db.version = 16
         db.close()
 
         try {
             val result = runCatching { DatabaseBackup.validateBackup(context, file) }
-            assertTrue("نسخه دیتابیس ۱۵ که هنوز پشتیبانی نمی‌شود نباید پذیرفته شود", result.isFailure)
+            assertTrue("نسخه دیتابیس ۱۶ که هنوز پشتیبانی نمی‌شود نباید پذیرفته شود", result.isFailure)
         } finally {
             file.delete()
         }
