@@ -127,6 +127,43 @@ class DatabaseBackupExportTest {
         assertSame(cleanupFailure, actual?.suppressed?.single())
     }
 
+    @Test
+    fun preWriteFailureDeletesCreatedDestinationAndPreservesOriginalFailure() {
+        var deleted = false
+        val expected = IOException("simulated archive construction failure")
+
+        DatabaseBackup.cleanupCreatedDestinationAfterPreWriteFailure(expected) {
+            deleted = true
+            true
+        }
+
+        assertTrue(deleted)
+        assertTrue(expected.suppressed.isEmpty())
+    }
+
+    @Test
+    fun preWriteCleanupFailureIsSuppressedOnOriginalFailure() {
+        val expected = IOException("simulated encryption failure")
+        val cleanupFailure = SecurityException("provider denied document deletion")
+
+        DatabaseBackup.cleanupCreatedDestinationAfterPreWriteFailure(expected) {
+            throw cleanupFailure
+        }
+
+        assertEquals(1, expected.suppressed.size)
+        assertSame(cleanupFailure, expected.suppressed.single())
+    }
+
+    @Test
+    fun preWriteCleanupReturningFalseIsReportedAsSuppressedFailure() {
+        val expected = IOException("simulated archive construction failure")
+
+        DatabaseBackup.cleanupCreatedDestinationAfterPreWriteFailure(expected) { false }
+
+        assertEquals(1, expected.suppressed.size)
+        assertTrue(expected.suppressed.single().message?.contains("حذف فایل") == true)
+    }
+
     private fun withTempArchive(block: (File) -> Unit) {
         val root = createTempDirectory("hamrahyar-export-test").toFile()
         try {

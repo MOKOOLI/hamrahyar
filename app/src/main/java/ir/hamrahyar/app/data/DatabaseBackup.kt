@@ -82,27 +82,35 @@ object DatabaseBackup {
                 sqlite.endTransaction()
             }
         } catch (failure: Throwable) {
-            // Also remove the newly-created SAF document when checkpointing, archive
-            // construction, or encryption fails before the output writer takes ownership.
+            // The output writer owns cleanup after transfer starts; before that, remove
+            // the newly-created SAF document while preserving the original exception.
             if (!destinationWriteStarted) {
-                try {
-                    if (!android.provider.DocumentsContract.deleteDocument(
-                            context.contentResolver,
-                            destination
-                        )
-                    ) {
-                        failure.addSuppressed(
-                            IllegalStateException("حذف فایل خالی پشتیبان از محل انتخاب‌شده ممکن نشد.")
-                        )
-                    }
-                } catch (cleanupFailure: Throwable) {
-                    failure.addSuppressed(cleanupFailure)
+                cleanupCreatedDestinationAfterPreWriteFailure(failure) {
+                    android.provider.DocumentsContract.deleteDocument(
+                        context.contentResolver,
+                        destination
+                    )
                 }
             }
             throw failure
         } finally {
             archive?.delete()
             encryptedArchive?.delete()
+        }
+    }
+
+    internal fun cleanupCreatedDestinationAfterPreWriteFailure(
+        failure: Throwable,
+        deleteCreatedDestination: () -> Boolean
+    ) {
+        try {
+            if (!deleteCreatedDestination()) {
+                failure.addSuppressed(
+                    IllegalStateException("حذف فایل خالی پشتیبان از محل انتخاب‌شده ممکن نشد.")
+                )
+            }
+        } catch (cleanupFailure: Throwable) {
+            failure.addSuppressed(cleanupFailure)
         }
     }
 
