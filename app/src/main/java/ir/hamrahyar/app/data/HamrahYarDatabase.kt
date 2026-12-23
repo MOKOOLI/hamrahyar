@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import java.io.File
 import java.util.UUID
 
-@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class, ScheduledCommunicationEntity::class, DocumentEntity::class, DocumentAttachmentEntity::class], version = 13, exportSchema = false)
+@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class, ScheduledCommunicationEntity::class, DocumentEntity::class, DocumentAttachmentEntity::class, ShoppingListEntity::class, ShoppingItemEntity::class], version = 14, exportSchema = false)
 abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun expenseDao(): ExpenseDao
@@ -21,6 +21,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun scheduledCommunicationDao(): ScheduledCommunicationDao
     abstract fun documentDao(): DocumentDao
     abstract fun documentAttachmentDao(): DocumentAttachmentDao
+    abstract fun shoppingDao(): ShoppingDao
 
     /** Records a payment atomically and settles the obligation at zero balance. */
     suspend fun recordPayment(
@@ -228,6 +229,40 @@ abstract class HamrahYarDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS shopping_lists (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL,
+                        isTemplate INTEGER NOT NULL,
+                        isArchived INTEGER NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS shopping_items (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        listId INTEGER NOT NULL,
+                        name TEXT NOT NULL,
+                        quantity INTEGER NOT NULL,
+                        unit TEXT NOT NULL,
+                        unitPriceToman INTEGER,
+                        category TEXT NOT NULL,
+                        isPurchased INTEGER NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL,
+                        FOREIGN KEY(listId) REFERENCES shopping_lists(id)
+                            ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_shopping_items_listId ON shopping_items(listId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_shopping_items_listId_isPurchased ON shopping_items(listId, isPurchased)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_shopping_items_category ON shopping_items(category)")
+            }
+        }
+
         /** Validates Room's generated schema on an isolated copy, never on the live database. */
         internal fun validateBackupSchema(context: Context, backupFile: File) {
             val name = "hamrahyar-validation-${UUID.randomUUID()}.db"
@@ -266,7 +301,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
                     context.applicationContext,
                     HamrahYarDatabase::class.java,
                     "hamrahyar.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
                     .build().also { INSTANCE = it }
             }
     }
