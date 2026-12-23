@@ -2,9 +2,9 @@ name: بررسی و ساخت اندروید
 
 on:
   push:
-    branches: [main, feature/**]
+    branches: [main, feature/**, fix/**]
   pull_request:
-    branches: [main, feature/core-persistence]
+    branches: [main, feature/**]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: android-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   verify:
@@ -39,33 +39,11 @@ jobs:
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
 
-      - name: آزمون‌های واحد (با تلاش مجدد برای خطاهای موقت مخازن)
-        shell: bash
-        run: |
-          for attempt in 1 2 3; do
-            if gradle :app:testDebugUnitTest --no-daemon; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "اجرای آزمون شکست خورد؛ تلاش مجدد $((attempt + 1))/3 پس از مکث"
-              sleep $((attempt * 20))
-            fi
-          done
-          exit 1
+      - name: آزمون‌های واحد
+        run: gradle :app:testDebugUnitTest --no-daemon
 
-      - name: بررسی کد و ساخت APK (با تلاش مجدد برای خطاهای موقت مخازن)
-        shell: bash
-        run: |
-          for attempt in 1 2 3; do
-            if gradle :app:lintDebug :app:assembleDebug --no-daemon; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "ساخت شکست خورد؛ تلاش مجدد $((attempt + 1))/3 پس از مکث"
-              sleep $((attempt * 20))
-            fi
-          done
-          exit 1
+      - name: بررسی کد و ساخت APK
+        run: gradle :app:lintDebug :app:assembleDebug --no-daemon
 
       - name: نگهداری APK آزمایشی
         uses: actions/upload-artifact@v4
@@ -106,7 +84,7 @@ jobs:
       - name: آزمون پایگاه داده روی شبیه‌ساز
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_2
@@ -115,13 +93,26 @@ jobs:
           disable-linux-hw-accel: true
           script: |
             set +e
+            mkdir -p app/build/diagnostics
+            adb logcat -b all -v threadtime > app/build/diagnostics/emulator-logcat-live.txt 2>&1 &
+            logcat_pid=$!
             gradle :app:connectedDebugAndroidTest --no-daemon
             test_status=$?
-            if [ "$test_status" -ne 0 ]; then
-              echo "===== Android instrumentation failure: logcat ====="
-              adb logcat -d -v threadtime | tail -n 2500
-              echo "===== Instrumentation test reports ====="
-              find app/build/reports/androidTests app/build/outputs/androidTest-results -type f 2>/dev/null | sort | head -n 200
-              echo "===== End diagnostics ====="
-            fi
+            adb devices -l > app/build/diagnostics/adb-devices.txt 2>&1 || true
+            adb logcat -b all -d -v threadtime > app/build/diagnostics/emulator-logcat-final.txt 2>&1 || true
+            adb shell getprop > app/build/diagnostics/emulator-properties.txt 2>&1 || true
+            kill "$logcat_pid" >/dev/null 2>&1 || true
+            wait "$logcat_pid" 2>/dev/null || true
             exit "$test_status"
+
+      - name: نگهداری گزارش و لاگ آزمون‌های دستگاه
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hamrahyar-instrumentation-diagnostics
+          path: |
+            app/build/reports/androidTests/connected/debug/**
+            app/build/outputs/androidTest-results/connected/debug/**
+            app/build/diagnostics/**
+          if-no-files-found: warn
+          retention-days: 7
