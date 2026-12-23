@@ -73,6 +73,53 @@ class BackupArchiveRestoreTransactionTest {
     }
 
     @Test
+    fun moveThatCompletesThenThrowsStillRestoresBothOriginalResources() {
+        withFixture { f ->
+            var moves = 0
+            val failure = runCatching {
+                BackupArchiveRestoreTransaction.replace(
+                    f.stagedDatabase, f.targetDatabase,
+                    f.stagedAttachments, f.targetAttachments, f.rollback,
+                    move = { source, destination ->
+                        moves++
+                        Files.move(source.toPath(), destination.toPath())
+                        if (moves == 4) throw IOException("simulated post-rename failure")
+                    }
+                )
+            }.exceptionOrNull()
+
+            assertTrue(failure is IOException)
+            assertEquals("old database", f.targetDatabase.readText())
+            assertEquals("old attachment", File(f.targetAttachments, "old.pdf").readText())
+            assertFalse(f.rollback.exists())
+        }
+    }
+
+    @Test
+    fun postRenameFailureWithoutPreviousAttachmentDirectoryRemovesNewDirectory() {
+        withFixture { f ->
+            f.targetAttachments.deleteRecursively()
+            var moves = 0
+            val failure = runCatching {
+                BackupArchiveRestoreTransaction.replace(
+                    f.stagedDatabase, f.targetDatabase,
+                    f.stagedAttachments, f.targetAttachments, f.rollback,
+                    move = { source, destination ->
+                        moves++
+                        Files.move(source.toPath(), destination.toPath())
+                        if (moves == 3) throw IOException("simulated post-rename failure")
+                    }
+                )
+            }.exceptionOrNull()
+
+            assertTrue(failure is IOException)
+            assertEquals("old database", f.targetDatabase.readText())
+            assertFalse(f.targetAttachments.exists())
+            assertFalse(f.rollback.exists())
+        }
+    }
+
+    @Test
     fun rollbackFailurePreservesRemainingEmergencyCopy() {
         withFixture { f ->
             var moves = 0
