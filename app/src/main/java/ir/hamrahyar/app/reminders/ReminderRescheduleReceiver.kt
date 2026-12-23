@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import ir.hamrahyar.app.data.HamrahYarDatabase
+import ir.hamrahyar.app.reminders.ReminderType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -40,10 +41,11 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                     val intervalDays = entry.repeatIntervalDays
                     if (intervalDays != null && intervalDays > 0) {
                         ReminderScheduler.scheduleRecurring(
-                            appContext, reminderId, entry.title, dueAt, intervalDays
+                            appContext, reminderId, entry.title, dueAt, intervalDays,
+                            ReminderType.fromKey(entry.reminderType).notificationMessage
                         )
                     } else {
-                        ReminderScheduler.schedule(appContext, reminderId, entry.title, dueAt)
+                        ReminderScheduler.schedule(appContext, reminderId, entry.title, dueAt, ReminderType.fromKey(entry.reminderType).notificationMessage)
                     }
                 }
             } catch (error: Exception) {
