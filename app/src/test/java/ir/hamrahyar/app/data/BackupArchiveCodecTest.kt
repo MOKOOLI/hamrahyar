@@ -142,6 +142,29 @@ class BackupArchiveCodecTest {
     }
 
     @Test
+    fun removesPartialArchiveWhenAttachmentValidationFailsDuringWrite() = withTempDirectory { root ->
+        val database = File(root, "source.db").apply { writeText("sqlite-room-fixture") }
+        val attachments = File(root, "attachments").apply { mkdirs() }
+        val storedName = UUID.randomUUID().toString() + ".pdf"
+        val invalidBytes = "not-a-pdf".toByteArray()
+        File(attachments, storedName).writeBytes(invalidBytes)
+        val record = BackupArchiveCodec.AttachmentRecord(
+            storedFileName = storedName,
+            mimeType = "application/pdf",
+            sizeBytes = invalidBytes.size.toLong(),
+            sha256 = invalidBytes.sha256()
+        )
+        val archive = File(root, "partial.hybackup")
+
+        val result = runCatching {
+            BackupArchiveCodec.write(database, attachments, listOf(record), archive)
+        }
+
+        assertTrue("پیوست با امضای نامعتبر باید رد شود", result.isFailure)
+        assertFalse("فایل آرشیو ناقص نباید باقی بماند", archive.exists())
+    }
+
+    @Test
     fun rejectsMissingAttachmentEntry() = withTempDirectory { root ->
         val databaseBytes = "database-fixture".toByteArray()
         val attachmentBytes = "%PDF-1.7".toByteArray()
