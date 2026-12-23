@@ -1,0 +1,47 @@
+package ir.hamrahyar.app.data
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class ShoppingMathTest {
+    @Test
+    fun lineTotalMultipliesQuantityAndUnitPrice() {
+        assertEquals(125_000L, ShoppingMath.lineTotal(5, 25_000L))
+        assertEquals(0L, ShoppingMath.lineTotal(0, 25_000L))
+        assertEquals(0L, ShoppingMath.lineTotal(2, null))
+    }
+
+    @Test
+    fun lineTotalAndListTotalSaturateInsteadOfOverflowing() {
+        assertEquals(Long.MAX_VALUE, ShoppingMath.lineTotal(Long.MAX_VALUE, 2L))
+        val items = listOf(
+            item(quantity = Long.MAX_VALUE, price = 2L),
+            item(quantity = 1L, price = 1L)
+        )
+        assertEquals(Long.MAX_VALUE, ShoppingMath.total(items))
+    }
+
+    @Test
+    fun purchasedOnlyTotalAndRemainingCountAreConsistent() {
+        val items = listOf(
+            item(name = "نان", quantity = 2, price = 10_000, purchased = true),
+            item(name = "شیر", quantity = 1, price = 35_000, purchased = false)
+        )
+        assertEquals(55_000L, ShoppingMath.total(items))
+        assertEquals(20_000L, ShoppingMath.total(items, purchasedOnly = true))
+        assertEquals(1, ShoppingMath.remainingCount(items))
+    }
+
+    private fun item(
+        name: String = "کالا",
+        quantity: Long,
+        price: Long?,
+        purchased: Boolean = false
+    ) = ShoppingItemEntity(
+        listId = 1,
+        name = name,
+        quantity = quantity,
+        unitPriceToman = price,
+        isPurchased = purchased
+    )
+}
