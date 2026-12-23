@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -67,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
@@ -257,6 +259,9 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     NavigationBarItem(selected = selectedTab == 5, onClick = { selectedTab = 5 },
                         icon = { Icon(Icons.Default.Description, contentDescription = null) },
                         label = { Text("اسناد") }, colors = navigationColors)
+                    NavigationBarItem(selected = selectedTab == 6, onClick = { selectedTab = 6 },
+                        icon = { Icon(Icons.Default.Info, contentDescription = null) },
+                        label = { Text("درباره ما") }, colors = navigationColors)
                 }
             },
             floatingActionButton = {
@@ -335,6 +340,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     DocumentHubScreen(database, Modifier.weight(1f))
                 } else if (selectedTab == 1) {
                     CalendarScreen(tasks, Modifier.weight(1f))
+                } else if (selectedTab == 6) {
+                    AboutContactScreen(Modifier.weight(1f))
                 } else {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -1499,3 +1506,102 @@ private fun mergeDateAndTime(selectedDateMillis: Long, previousMillis: Long?): L
 
 private fun formatPersianTime(millis: Long): String =
     java.text.SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(millis)).toPersianDigits()
+
+@Composable
+private fun AboutContactScreen(modifier: Modifier = Modifier) {
+    val uriHandler = LocalUriHandler.current
+    Column(
+        modifier = modifier.fillMaxWidth().padding(bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFFE2F3F0))
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF087F72)) {
+                        Icon(Icons.Default.Info, contentDescription = null,
+                            tint = Color.White, modifier = Modifier.padding(10.dp))
+                    }
+                    Text("درباره همراه‌یار", style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold, color = Color(0xFF064B43))
+                }
+                Text(
+                    "همراه‌یار، همراه هوشمند زندگی روزمره؛ برای نظم‌دادن به کارها، برنامه‌ها، اسناد و امور شخصی شما.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFF315D57)
+                )
+                Text(
+                    "این برنامه با رویکرد حریم خصوصی، ذخیره‌سازی محلی و استفاده آفلاین توسعه داده می‌شود.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF47736D)
+                )
+            }
+        }
+
+        Text("ارتباط با ما", style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold)
+
+        Card(shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("تلگرام", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("@moh3nko", style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, color = Color(0xFF087F72))
+                Button(onClick = { uriHandler.openUri("https://t.me/moh3nko") },
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text("ارتباط در تلگرام")
+                }
+            }
+        }
+
+        Card(shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("ایمیل", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("mkoolivand14@gmail.com", style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, color = Color(0xFF087F72))
+                Button(onClick = { uriHandler.openUri("mailto:mkoolivand14@gmail.com") },
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text("ارسال ایمیل")
+                }
+            }
+        }
+
+        Card(shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("گیت‌هاب", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("MOKOOLI / hamrahyar",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, color = Color(0xFF087F72))
+                Button(onClick = {
+                    uriHandler.openUri("https://github.com/MOKOOLI/hamrahyar")
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text("مشاهده مخزن همراه‌یار")
+                }
+                TextButton(onClick = {
+                    uriHandler.openUri("https://github.com/MOKOOLI")
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Text("مشاهده پروفایل GitHub")
+                }
+            }
+        }
+
+        Text(
+            "از همراهی و پیشنهادهای شما سپاسگزاریم 💚",
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.secondary
+        )
+    }
+}
