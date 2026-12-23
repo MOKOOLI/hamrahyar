@@ -25,6 +25,32 @@ class ScheduledCommunicationManager(
         return id
     }
 
+    /** Updates a pending draft and replaces its unique WorkManager request. */
+    suspend fun update(id: Long, draft: ScheduledCommunicationEntity): Boolean {
+        val dao = database.scheduledCommunicationDao()
+        val existing = dao.findById(id) ?: return false
+        require(existing.status == ScheduledCommunicationEntity.STATUS_SCHEDULED) {
+            "فقط ارتباط‌های زمان‌بندی‌شده قابل ویرایش هستند."
+        }
+        val candidate = draft.copy(
+            id = id,
+            status = ScheduledCommunicationEntity.STATUS_SCHEDULED,
+            createdAtMillis = existing.createdAtMillis,
+            updatedAtMillis = System.currentTimeMillis()
+        )
+        val error = CommunicationInputValidator.validate(candidate)
+        require(error == null) { error ?: "اطلاعات ارتباط معتبر نیست." }
+        dao.update(candidate)
+        try {
+            CommunicationScheduler.schedule(context, candidate)
+        } catch (failure: Exception) {
+            dao.update(existing)
+            runCatching { CommunicationScheduler.schedule(context, existing) }
+            throw failure
+        }
+        return true
+    }
+
     suspend fun cancel(id: Long): Boolean {
         val changed = database.scheduledCommunicationDao().cancel(id)
         if (changed > 0) CommunicationScheduler.cancel(context, id)
