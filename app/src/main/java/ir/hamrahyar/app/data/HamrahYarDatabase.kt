@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import java.io.File
 import java.util.UUID
 
-@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class, ScheduledCommunicationEntity::class, DocumentEntity::class], version = 11, exportSchema = false)
+@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class, ScheduledCommunicationEntity::class, DocumentEntity::class], version = 12, exportSchema = false)
 abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun expenseDao(): ExpenseDao
@@ -197,6 +197,12 @@ abstract class HamrahYarDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_documents_category_updatedAtMillis ON documents(category, updatedAtMillis)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_documents_expirationAtMillis ON documents(expirationAtMillis)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_documents_ownerLocalId ON documents(ownerLocalId)")
+            }
+        }
+
+        internal val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE documents ADD COLUMN expirationReminderNotifiedForMillis INTEGER")
             }
         }
 
