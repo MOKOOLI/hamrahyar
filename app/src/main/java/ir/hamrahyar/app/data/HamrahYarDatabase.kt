@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import java.io.File
 import java.util.UUID
 
-@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class, ScheduledCommunicationEntity::class, DocumentEntity::class], version = 12, exportSchema = false)
+@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class, ScheduledCommunicationEntity::class, DocumentEntity::class, DocumentAttachmentEntity::class], version = 13, exportSchema = false)
 abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun expenseDao(): ExpenseDao
