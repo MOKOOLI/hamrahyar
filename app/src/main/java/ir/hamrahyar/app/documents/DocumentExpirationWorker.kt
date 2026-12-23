@@ -62,23 +62,35 @@ class DocumentExpirationWorker(
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .build()
             val dao = HamrahYarDatabase.getInstance(applicationContext).documentDao()
-            // Claim this expiration before posting so two workers cannot notify concurrently.
-            val claimed = runCatching {
-                dao.markExpirationReminderNotified(documentId, expectedExpiration)
-            }.getOrElse { return Result.retry() }
-            if (claimed == 0) return Result.success()
+            // Re-read immediately before posting; stale requests must not notify for edited data.
+            val current = dao.findById(documentId) ?: return Result.success()
+            if (current.isArchived || current.expirationAtMillis != expectedExpiration ||
+                current.expirationReminderNotifiedForMillis == expectedExpiration
+            ) return Result.success()
+
+            val notificationId = (documentId % Int.MAX_VALUE).toInt()
+            val notificationTag = "document-expiration-$documentId"
             try {
+                // Use a stable tag/id: a retry after process death updates the same notification,
+                // rather than creating a second visible notification.
                 NotificationManagerCompat.from(applicationContext)
-                    .notify((documentId % Int.MAX_VALUE).toInt(), notification)
+                    .notify(notificationTag, notificationId, notification)
+                val marked = dao.markExpirationReminderNotified(documentId, expectedExpiration)
+                if (marked == 0) {
+                    val latest = dao.findById(documentId)
+                    if (latest == null || latest.isArchived ||
+                        latest.expirationAtMillis != expectedExpiration
+                    ) {
+                        NotificationManagerCompat.from(applicationContext)
+                            .cancel(notificationTag, notificationId)
+                    }
+                }
                 Result.success()
             } catch (error: SecurityException) {
-                dao.clearExpirationReminderNotified(documentId, expectedExpiration)
                 Result.success()
             } catch (error: CancellationException) {
-                dao.clearExpirationReminderNotified(documentId, expectedExpiration)
                 throw error
             } catch (error: Exception) {
-                dao.clearExpirationReminderNotified(documentId, expectedExpiration)
                 Result.retry()
             }
         } catch (_: SecurityException) {
