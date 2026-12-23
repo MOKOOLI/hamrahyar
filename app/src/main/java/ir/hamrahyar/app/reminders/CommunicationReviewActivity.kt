@@ -71,13 +71,20 @@ class CommunicationReviewActivity : ComponentActivity() {
                                 Text("متن آماده:")
                                 Text(current.body)
                             }
+                            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                             Spacer(Modifier.height(20.dp))
-                            Button(onClick = { openTarget(current) }) {
-                                Text("بازکردن برنامه و ادامه توسط من")
+                            if (current.status == ScheduledCommunicationEntity.STATUS_DUE ||
+                                current.status == ScheduledCommunicationEntity.STATUS_OPENED
+                            ) {
+                                Button(onClick = { openTarget(current) }) {
+                                    Text("بازکردن برنامه و ادامه توسط من")
+                                }
+                            } else {
+                                Text("این یادآوری دیگر در وضعیت قابل اقدام نیست.")
                             }
                             Spacer(Modifier.height(8.dp))
                             OutlinedButton(onClick = { finish() }) {
-                                Text("بعداً")
+                                Text("بستن")
                             }
                         }
                     }
@@ -100,17 +107,17 @@ class CommunicationReviewActivity : ComponentActivity() {
             )
             else -> return
         }
-        lifecycleScope.launch {
-            withContext(Dispatchers.IO) {
-                HamrahYarDatabase.getInstance(applicationContext)
-                    .scheduledCommunicationDao().markOpened(current.id)
-            }
-            try {
-                startActivity(target)
+        try {
+            startActivity(target)
+            lifecycleScope.launch {
+                withContext(Dispatchers.IO) {
+                    HamrahYarDatabase.getInstance(applicationContext)
+                        .scheduledCommunicationDao().markOpened(current.id)
+                }
                 finish()
-            } catch (_: ActivityNotFoundException) {
-                error = "برنامه‌ای برای این نوع ارتباط روی گوشی پیدا نشد."
             }
+        } catch (_: ActivityNotFoundException) {
+            error = "برنامه‌ای برای این نوع ارتباط روی گوشی پیدا نشد."
         }
     }
 
