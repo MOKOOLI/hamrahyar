@@ -50,16 +50,50 @@ object DatabaseBackup {
                     attachments = records,
                     destination = archive
                 )
-                context.contentResolver.openOutputStream(destination, "wt").use { output ->
-                    requireNotNull(output) { "امکان نوشتن فایل پشتیبان وجود ندارد." }
-                    FileInputStream(archive).use { input -> input.copyTo(output) }
-                    output.flush()
-                }
+                writeArchiveToDestination(
+                    archive = archive,
+                    openOutput = { context.contentResolver.openOutputStream(destination, "wt") },
+                    deleteCreatedDestination = {
+                        android.provider.DocumentsContract.deleteDocument(
+                            context.contentResolver,
+                            destination
+                        )
+                    }
+                )
             } finally {
                 sqlite.endTransaction()
             }
         } finally {
             archive.delete()
+        }
+    }
+
+    /**
+     * The destination comes from ActivityResultContracts.CreateDocument, so it is a
+     * newly-created document owned by this export attempt. If writing or closing fails,
+     * remove only that document; never delete an arbitrary pre-existing user file.
+     */
+    internal fun writeArchiveToDestination(
+        archive: File,
+        openOutput: () -> java.io.OutputStream?,
+        deleteCreatedDestination: () -> Boolean
+    ) {
+        try {
+            openOutput()?.use { output ->
+                FileInputStream(archive).use { input -> input.copyTo(output) }
+                output.flush()
+            } ?: throw IllegalStateException("امکان نوشتن فایل پشتیبان وجود ندارد.")
+        } catch (failure: Throwable) {
+            try {
+                if (!deleteCreatedDestination()) {
+                    failure.addSuppressed(
+                        IllegalStateException("حذف فایل پشتیبان ناقص از محل انتخاب‌شده ممکن نشد.")
+                    )
+                }
+            } catch (cleanupFailure: Throwable) {
+                failure.addSuppressed(cleanupFailure)
+            }
+            throw failure
         }
     }
 
