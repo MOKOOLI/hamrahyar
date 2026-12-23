@@ -56,7 +56,6 @@ class DatabaseFileRestoreTest {
     }
 
     @Test
-    @Test
     fun sidecarMoveFailureRestoresEarlierSidecars() {
         withTempDirectory { directory ->
             val target = File(directory, "hamrahyar.db").apply { writeText("original") }
