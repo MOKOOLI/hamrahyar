@@ -3,42 +3,53 @@ package ir.hamrahyar.app.data
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import ir.hamrahyar.app.documents.DocumentAttachmentStore
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.UUID
 
 object DatabaseBackup {
     private const val LATEST_DATABASE_VERSION = 13
 
-    fun export(context: Context, database: HamrahYarDatabase, destination: Uri) {
-        database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
-            require(cursor.moveToFirst() && cursor.getInt(0) == 0) {
-                "پایگاه داده در حال استفاده است؛ کمی بعد دوباره پشتیبان‌گیری کن."
-            }
-        }
-
+    suspend fun export(context: Context, database: HamrahYarDatabase, destination: Uri) {
+        checkpoint(database, "پایگاه داده در حال استفاده است؛ کمی بعد دوباره پشتیبان‌گیری کن.")
         val source = context.getDatabasePath("hamrahyar.db")
         require(source.isFile && source.length() > 0L) {
             "پایگاه داده برای پشتیبان‌گیری پیدا نشد."
         }
-        context.contentResolver.openOutputStream(destination, "wt").use { output ->
-            requireNotNull(output) { "امکان نوشتن فایل پشتیبان وجود ندارد." }
-            FileInputStream(source).use { input -> input.copyTo(output) }
-            output.flush()
+
+        val archive = File(context.cacheDir, "hamrahyar-export-${UUID.randomUUID()}.hybackup")
+        try {
+            val records = database.documentAttachmentDao().getAll().map { attachment ->
+                BackupArchiveCodec.AttachmentRecord(
+                    storedFileName = attachment.storedFileName,
+                    mimeType = attachment.mimeType,
+                    sizeBytes = attachment.sizeBytes,
+                    sha256 = attachment.sha256
+                )
+            }
+            BackupArchiveCodec.write(
+                databaseFile = source,
+                attachmentDirectory = File(context.filesDir, DocumentAttachmentStore.ATTACHMENT_DIRECTORY),
+                attachments = records,
+                destination = archive
+            )
+            context.contentResolver.openOutputStream(destination, "wt").use { output ->
+                requireNotNull(output) { "امکان نوشتن فایل پشتیبان وجود ندارد." }
+                FileInputStream(archive).use { input -> input.copyTo(output) }
+                output.flush()
+            }
+        } finally {
+            archive.delete()
         }
     }
 
-    fun restore(context: Context, database: HamrahYarDatabase, sourceUri: Uri) {
-        val temp = File(context.cacheDir, "hamrahyar-restore.tmp")
-        val target = context.getDatabasePath("hamrahyar.db")
-        val staged = File(target.parentFile, "hamrahyar.db.restore")
-        val rollback = File(target.parentFile, "hamrahyar.db.rollback")
-
-        var databaseClosed = false
-        var preserveRollback = false
+    suspend fun restore(context: Context, database: HamrahYarDatabase, sourceUri: Uri) {
+        val temp = File(context.cacheDir, "hamrahyar-restore-${UUID.randomUUID()}.tmp")
         try {
             context.contentResolver.openInputStream(sourceUri).use { input ->
                 requireNotNull(input) { "فایل پشتیبان قابل خواندن نیست." }
@@ -47,27 +58,33 @@ object DatabaseBackup {
                     output.fd.sync()
                 }
             }
-            validateBackup(context, temp)
+            if (isArchive(temp)) {
+                restoreArchive(context, database, temp)
+            } else {
+                restoreSqlite(context, database, temp)
+            }
+        } finally {
+            temp.delete()
+        }
+    }
 
+    private fun restoreSqlite(context: Context, database: HamrahYarDatabase, temp: File) {
+        validateBackup(context, temp)
+        val target = context.getDatabasePath("hamrahyar.db")
+        val staged = File(target.parentFile, "hamrahyar.db.restore")
+        val rollback = File(target.parentFile, "hamrahyar.db.rollback")
+
+        var databaseClosed = false
+        var preserveRollback = false
+        try {
             FileOutputStream(staged).use { output ->
                 FileInputStream(temp).use { input -> input.copyTo(output) }
                 output.fd.sync()
             }
-
-            // Flush committed WAL pages before closing. If checkpointing is busy,
-            // abort while the live database and its sidecars are still untouched.
-            database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
-                require(cursor.moveToFirst() && cursor.getInt(0) == 0) {
-                    "پایگاه داده در حال استفاده است؛ بازیابی انجام نشد و اطلاعات فعلی حفظ شد."
-                }
-            }
-
-            // Do not touch the live database until the staged backup passes validation.
+            checkpoint(database, "پایگاه داده در حال استفاده است؛ بازیابی انجام نشد و اطلاعات فعلی حفظ شد.")
             database.close()
             databaseClosed = true
 
-            // Keep a durable copy of the current database before touching the live file.
-            // The WAL has already been checkpointed and verified above.
             require(target.isFile && target.length() > 0L) {
                 "پایگاه داده فعلی پیدا نشد؛ بازیابی بدون تغییر اطلاعات متوقف شد."
             }
@@ -75,37 +92,15 @@ object DatabaseBackup {
                 FileInputStream(target).use { input -> input.copyTo(output) }
                 output.fd.sync()
             }
-
-            // Never replace the main database while an old SQLite sidecar remains.
-            // A failed delete must abort before the staged file can become live.
             DatabaseFileRestore.removeSqliteSidecars(target)
             try {
                 DatabaseFileRestore.replace(
                     staged = staged,
                     target = target,
                     rollback = rollback,
-                    replaceFile = { source, destination ->
-                        try {
-                            Files.move(
-                                source.toPath(),
-                                destination.toPath(),
-                                StandardCopyOption.REPLACE_EXISTING,
-                                StandardCopyOption.ATOMIC_MOVE
-                            )
-                        } catch (_: AtomicMoveNotSupportedException) {
-                            Files.move(
-                                source.toPath(),
-                                destination.toPath(),
-                                StandardCopyOption.REPLACE_EXISTING
-                            )
-                        }
-                    },
+                    replaceFile = ::moveReplacing,
                     restoreFile = { source, destination ->
-                        Files.copy(
-                            source.toPath(),
-                            destination.toPath(),
-                            StandardCopyOption.REPLACE_EXISTING
-                        )
+                        Files.copy(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
                         FileOutputStream(destination, true).use { it.fd.sync() }
                     }
                 )
@@ -115,23 +110,114 @@ object DatabaseBackup {
                 throw IllegalStateException(
                     rollbackFailure.message,
                     rollbackFailure.cause
-                ).also { error ->
-                    rollbackFailure.suppressed.forEach(error::addSuppressed)
-                }
+                ).also { error -> rollbackFailure.suppressed.forEach(error::addSuppressed) }
             }
         } finally {
             if (databaseClosed) HamrahYarDatabase.clearInstance()
-            temp.delete()
             staged.delete()
             if (!preserveRollback) rollback.delete()
+        }
+    }
+
+    private fun restoreArchive(context: Context, database: HamrahYarDatabase, archive: File) {
+        val token = UUID.randomUUID().toString()
+        val extractionDirectory = File(context.cacheDir, "hamrahyar-archive-$token")
+        val targetDatabase = context.getDatabasePath("hamrahyar.db")
+        val stagedDatabase = File(targetDatabase.parentFile, "hamrahyar.db.archive-$token")
+        val targetAttachments = File(context.filesDir, DocumentAttachmentStore.ATTACHMENT_DIRECTORY)
+        val stagedAttachments = File(context.filesDir, "document-attachments.archive-$token")
+        val rollbackDirectory = File(targetDatabase.parentFile, "hamrahyar-archive-rollback-$token")
+
+        var databaseClosed = false
+        var preserveRollback = false
+        try {
+            val extracted = BackupArchiveCodec.extract(archive, extractionDirectory)
+            validateBackup(context, extracted.databaseFile)
+            require(sqliteVersion(extracted.databaseFile) == LATEST_DATABASE_VERSION) {
+                "بازیابی آرشیو فقط برای نسخه فعلی ساختار پیوست‌ها پشتیبانی می‌شود؛ از نسخه خام SQLite برای مهاجرت نسخه‌های قدیمی استفاده کن."
+            }
+            validateArchiveAttachmentMetadata(extracted.databaseFile, extracted.attachments)
+
+            FileOutputStream(stagedDatabase).use { output ->
+                FileInputStream(extracted.databaseFile).use { input -> input.copyTo(output) }
+                output.fd.sync()
+            }
+            require(stagedAttachments.mkdirs() || stagedAttachments.isDirectory) {
+                "ساخت پوشه مرحله‌ای پیوست‌ها ممکن نشد."
+            }
+            extracted.attachmentDirectory.listFiles().orEmpty().forEach { source ->
+                require(source.isFile) { "محتوای غیرمنتظره در پوشه پیوست‌های استخراج‌شده وجود دارد." }
+                val destination = File(stagedAttachments, source.name)
+                FileOutputStream(destination).use { output ->
+                    FileInputStream(source).use { input -> input.copyTo(output) }
+                    output.fd.sync()
+                }
+            }
+
+            checkpoint(database, "پایگاه داده در حال استفاده است؛ بازیابی آرشیو انجام نشد و اطلاعات فعلی حفظ شد.")
+            database.close()
+            databaseClosed = true
+            DatabaseFileRestore.removeSqliteSidecars(targetDatabase)
+
+            try {
+                BackupArchiveRestoreTransaction.replace(
+                    stagedDatabase = stagedDatabase,
+                    targetDatabase = targetDatabase,
+                    stagedAttachments = stagedAttachments,
+                    targetAttachments = targetAttachments,
+                    rollbackDirectory = rollbackDirectory
+                )
+                HamrahYarDatabase.clearInstance()
+            } catch (rollbackFailure: BackupArchiveRestoreTransaction.RollbackFailedException) {
+                preserveRollback = true
+                throw IllegalStateException(
+                    rollbackFailure.message,
+                    rollbackFailure.cause
+                ).also { error -> rollbackFailure.suppressed.forEach(error::addSuppressed) }
+            }
+        } finally {
+            if (databaseClosed) HamrahYarDatabase.clearInstance()
+            extractionDirectory.deleteRecursively()
+            stagedDatabase.delete()
+            stagedAttachments.deleteRecursively()
+            if (!preserveRollback) rollbackDirectory.deleteRecursively()
+        }
+    }
+
+    private fun checkpoint(database: HamrahYarDatabase, failureMessage: String) {
+        database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+            require(cursor.moveToFirst() && cursor.getInt(0) == 0) { failureMessage }
+        }
+    }
+
+    private fun isArchive(file: File): Boolean {
+        val header = ByteArray(4)
+        return FileInputStream(file).use { input ->
+            input.read(header) == header.size &&
+                header.contentEquals(byteArrayOf(0x50, 0x4B, 0x03, 0x04))
+        }
+    }
+
+    private fun sqliteVersion(file: File): Int =
+        SQLiteDatabase.openDatabase(
+            file.absolutePath, null, SQLiteDatabase.OPEN_READONLY
+        ).use { it.version }
+
+    private fun moveReplacing(source: File, destination: File) {
+        try {
+            Files.move(
+                source.toPath(), destination.toPath(),
+                StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE
+            )
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(source.toPath(), destination.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
     }
 
     /**
      * Confirms that an extracted archive describes exactly the attachment metadata
      * stored in its own Room database. Call only after validateBackup has accepted
-     * the database schema; this prevents restoring files that Room does not reference
-     * (or silently dropping attachment rows whose files are absent from the archive).
+     * the database schema.
      */
     internal fun validateArchiveAttachmentMetadata(
         databaseFile: File,
@@ -143,9 +229,7 @@ object DatabaseBackup {
             "فهرست آرشیو شامل نام فایل پیوست تکراری است."
         }
         val database = SQLiteDatabase.openDatabase(
-            databaseFile.absolutePath,
-            null,
-            SQLiteDatabase.OPEN_READONLY
+            databaseFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY
         )
         try {
             val actual = linkedMapOf<String, BackupArchiveCodec.AttachmentRecord>()
@@ -188,9 +272,7 @@ object DatabaseBackup {
         }
 
         val backupDb = SQLiteDatabase.openDatabase(
-            file.absolutePath,
-            null,
-            SQLiteDatabase.OPEN_READONLY
+            file.absolutePath, null, SQLiteDatabase.OPEN_READONLY
         )
         try {
             backupDb.rawQuery("PRAGMA integrity_check", null).use { cursor ->
@@ -204,8 +286,6 @@ object DatabaseBackup {
         } finally {
             backupDb.close()
         }
-
-        // SQLite integrity/version alone do not prove this is a valid HamrahYar database.
         HamrahYarDatabase.validateBackupSchema(context, file)
     }
 }
