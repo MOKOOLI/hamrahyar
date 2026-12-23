@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import java.io.File
 import java.util.UUID
 
-@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class, ScheduledCommunicationEntity::class], version = 10, exportSchema = false)
+@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class, ScheduledCommunicationEntity::class, DocumentEntity::class], version = 11, exportSchema = false)
 abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun expenseDao(): ExpenseDao
@@ -19,6 +19,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun obligationPaymentDao(): ObligationPaymentDao
     abstract fun lifeEntryDao(): LifeEntryDao
     abstract fun scheduledCommunicationDao(): ScheduledCommunicationDao
+    abstract fun documentDao(): DocumentDao
 
     /** Records a payment atomically and settles the obligation at zero balance. */
     suspend fun recordPayment(
@@ -174,6 +175,31 @@ abstract class HamrahYarDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS documents (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        title TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        issuer TEXT NOT NULL,
+                        documentNumber TEXT NOT NULL,
+                        ownerLocalId INTEGER,
+                        issueAtMillis INTEGER,
+                        expirationAtMillis INTEGER,
+                        notes TEXT NOT NULL,
+                        reminderDaysBefore INTEGER NOT NULL,
+                        isArchived INTEGER NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_documents_category_updatedAtMillis ON documents(category, updatedAtMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_documents_expirationAtMillis ON documents(expirationAtMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_documents_ownerLocalId ON documents(ownerLocalId)")
+            }
+        }
+
         /** Validates Room's generated schema on an isolated copy, never on the live database. */
         internal fun validateBackupSchema(context: Context, backupFile: File) {
             val name = "hamrahyar-validation-${UUID.randomUUID()}.db"
@@ -187,7 +213,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
                 name
             ).addMigrations(
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
-                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10
+                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11
             ).build()
 
             try {
