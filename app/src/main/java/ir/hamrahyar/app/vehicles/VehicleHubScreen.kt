@@ -160,10 +160,9 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
                     onClick = {
                         val km = initialKm.toLongOrNull() ?: 0L
                         scope.launch(Dispatchers.IO) {
-                            val id = dao.insertVehicle(VehicleEntity(displayName = vehicleName.trim(),
+                            val id = database.createVehicle(VehicleEntity(displayName = vehicleName.trim(),
                                 make = make.trim(), model = model.trim(), modelYear = year.toIntOrNull(),
                                 plateNumber = plate.trim(), currentOdometerKm = km))
-                            if (km > 0L) database.addVehicleOdometerReading(id, km, note = "کارکرد اولیه")
                             withContext(Dispatchers.Main) { selectedId = id }
                         }
                         vehicleName = ""; make = ""; model = ""; year = ""; plate = ""; initialKm = "0"

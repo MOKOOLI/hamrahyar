@@ -32,6 +32,25 @@ class VehiclePersistenceTest {
     }
 
     @Test
+    fun createVehiclePersistsInitialOdometerInSameTransaction() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "vehicle-create-" + UUID.randomUUID() + ".db"
+        val database = Room.databaseBuilder(context, HamrahYarDatabase::class.java, name).build()
+        try {
+            val vehicleId = database.createVehicle(
+                VehicleEntity(displayName = "خودروی جدید", currentOdometerKm = 12_345L, createdAtMillis = 777L)
+            )
+            val vehicle = database.vehicleDao().getVehicle(vehicleId)
+            val history = database.vehicleDao().observeOdometerHistory(vehicleId).first()
+            assertEquals(12_345L, vehicle?.currentOdometerKm)
+            assertEquals(1, history.size)
+            assertEquals(12_345L, history.single().odometerKm)
+            assertEquals(777L, history.single().recordedAtMillis)
+            assertEquals("کارکرد اولیه", history.single().note)
+        } finally { database.close(); context.deleteDatabase(name) }
+    }
+
+    @Test
     fun maintenanceExpenseIsLinkedAndCannotBePostedTwice() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "vehicle-finance-" + UUID.randomUUID() + ".db"

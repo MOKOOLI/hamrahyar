@@ -47,6 +47,21 @@ abstract class HamrahYarDatabase : RoomDatabase() {
         )
         true
     }
+    /** Creates a vehicle and its initial odometer history in one database transaction. */
+    suspend fun createVehicle(vehicle: VehicleEntity): Long = withTransaction {
+        require(vehicle.currentOdometerKm >= 0L) { "کارکرد اولیه نمی‌تواند منفی باشد." }
+        val vehicleId = vehicleDao().insertVehicle(vehicle)
+        vehicleDao().insertOdometerEntry(
+            VehicleOdometerEntryEntity(
+                vehicleId = vehicleId,
+                odometerKm = vehicle.currentOdometerKm,
+                recordedAtMillis = vehicle.createdAtMillis,
+                note = "کارکرد اولیه"
+            )
+        )
+        vehicleId
+    }
+
     /** Adds a monotonic odometer reading and updates the vehicle snapshot atomically. */
     suspend fun addVehicleOdometerReading(vehicleId: Long, readingKm: Long, recordedAtMillis: Long = System.currentTimeMillis(), note: String = ""): Boolean = withTransaction {
         if (readingKm < 0L) return@withTransaction false
