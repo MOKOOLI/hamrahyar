@@ -1,7 +1,6 @@
 package ir.hamrahyar.app.data
 
 import java.io.File
-import java.security.SecureRandom
 import java.util.UUID
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
@@ -80,9 +79,11 @@ class BackupEncryptionTest {
 
     @Test
     fun identifiesLegacyUnencryptedArchiveWithoutChangingIt() = withTempDirectory { root ->
-        val legacy = File(root, "legacy.hybackup").apply { writeText("PK\\u0003\\u0004legacy archive") }
+        val legacy = File(root, "legacy.hybackup").apply {
+            writeBytes(byteArrayOf(0x50, 0x4b, 0x03, 0x04) + "legacy archive".toByteArray())
+        }
         assertFalse(BackupEncryption.isEncrypted(legacy))
-        assertTrue(legacy.readText().startsWith("PK"))
+        assertArrayEquals(byteArrayOf(0x50, 0x4b, 0x03, 0x04), legacy.readBytes().take(4).toByteArray())
     }
 
     @Test
