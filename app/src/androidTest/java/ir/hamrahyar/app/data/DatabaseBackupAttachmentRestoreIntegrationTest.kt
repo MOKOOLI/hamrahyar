@@ -115,6 +115,7 @@ class DatabaseBackupAttachmentRestoreIntegrationTest {
             val restoredAttachments = restoredDatabase.documentAttachmentDao().getAll()
             assertEquals("فقط پیوست داخل آرشیو باید در دیتابیس بازیابی‌شده باشد", 1, restoredAttachments.size)
             val restored = restoredAttachments.single()
+            assertEquals("سند داخل آرشیو", restoredDatabase.documentDao().findById(restored.documentId)?.title)
             assertEquals(sourceStoredName, restored.storedFileName)
             assertEquals(sourceBytes.size.toLong(), restored.sizeBytes)
 
