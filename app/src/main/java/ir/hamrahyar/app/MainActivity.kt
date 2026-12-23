@@ -74,6 +74,7 @@ import ir.hamrahyar.app.data.ObligationEntity
 import ir.hamrahyar.app.data.LifeEntryEntity
 import ir.hamrahyar.app.data.TaskEntity
 import ir.hamrahyar.app.reminders.ReminderScheduler
+import ir.hamrahyar.app.reminders.ScheduledCommunicationsScreen
 import ir.hamrahyar.app.reminders.ReminderType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
