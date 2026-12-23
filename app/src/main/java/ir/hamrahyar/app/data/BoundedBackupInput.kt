@@ -22,6 +22,18 @@ internal object BoundedBackupInput {
         while (true) {
             val read = input.read(buffer)
             if (read < 0) break
+            if (read == 0) {
+                // Some InputStreams may legally return zero for a non-empty buffer.
+                // Fall back to a single-byte read to guarantee forward progress.
+                val single = input.read()
+                if (single < 0) break
+                require(copied < maxBytes) {
+                    "حجم فایل پشتیبان از سقف مجاز بیشتر است."
+                }
+                output.write(single)
+                copied++
+                continue
+            }
             require(read.toLong() <= maxBytes - copied) {
                 "حجم فایل پشتیبان از سقف مجاز بیشتر است."
             }
