@@ -71,6 +71,7 @@ import ir.hamrahyar.app.data.ExpenseEntity
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import ir.hamrahyar.app.data.ObligationEntity
 import ir.hamrahyar.app.data.LifeEntryEntity
+import ir.hamrahyar.app.data.MoneyMath
 import ir.hamrahyar.app.data.TaskEntity
 import ir.hamrahyar.app.reminders.ReminderScheduler
 import kotlinx.coroutines.Dispatchers
@@ -412,7 +413,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     var budgetCategory by remember { mutableStateOf("خوراک") }
     var budgetAmount by remember { mutableStateOf("") }
     var typeMenuExpanded by remember { mutableStateOf(false) }
-    val balance = income - expenses
+    val balance = MoneyMath.subtract(income, expenses)
 
     Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("مدیریت مالی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
