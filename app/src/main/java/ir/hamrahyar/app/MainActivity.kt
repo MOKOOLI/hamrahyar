@@ -47,6 +47,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -227,81 +228,52 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
-                NavigationBar {
+                NavigationBar(
+                    containerColor = Color(0xFFFFFEFC),
+                    tonalElevation = 8.dp
+                ) {
+                    val navigationColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Color(0xFF064B43),
+                        selectedTextColor = Color(0xFF064B43),
+                        indicatorColor = Color(0xFFD8F3ED),
+                        unselectedIconColor = Color(0xFF718087),
+                        unselectedTextColor = Color(0xFF718087)
+                    )
                     NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 },
                         icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
-                        label = { Text("امروز") })
+                        label = { Text("امروز") }, colors = navigationColors)
                     NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
                         icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
-                        label = { Text("تقویم") })
+                        label = { Text("تقویم") }, colors = navigationColors)
                     NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 },
                         icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null) },
-                        label = { Text("مالی") })
+                        label = { Text("مالی") }, colors = navigationColors)
                     NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 },
                         icon = { Icon(Icons.Default.Event, contentDescription = null) },
-                        label = { Text("زندگی") })
+                        label = { Text("زندگی") }, colors = navigationColors)
                     NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 },
                         icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
-                        label = { Text("ارتباطات") })
+                        label = { Text("ارتباطات") }, colors = navigationColors)
                     NavigationBarItem(selected = selectedTab == 5, onClick = { selectedTab = 5 },
                         icon = { Icon(Icons.Default.Description, contentDescription = null) },
-                        label = { Text("اسناد") })
+                        label = { Text("اسناد") }, colors = navigationColors)
                 }
             },
             floatingActionButton = {
-                if (selectedTab == 0) FloatingActionButton(onClick = {
-                    editingTask = null
-                    newTitle = ""
-                    selectedCategory = "شخصی"
-                    selectedPriority = 2
-                    dueAtMillis = null
-                    showAddDialog = true
-                }) {
-                    Icon(Icons.Default.Add, contentDescription = "ثبت کار جدید")
-                }
-            }
-        ) { padding ->
-            Column(
-                modifier = Modifier.fillMaxSize().padding(padding)
-                    .padding(horizontal = 20.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE2F3F0))
+                if (selectedTab == 0) FloatingActionButton(
+                    onClick = {
+                        editingTask = null
+                        newTitle = ""
+                        selectedCategory = "شخصی"
+                        selectedPriority = 2
+                        dueAtMillis = null
+                        showAddDialog = true
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    containerColor = Color(0xFF087F72),
+                    contentColor = Color.White
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF087F72),
-                            modifier = Modifier.padding(1.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.AutoAwesome,
-                                contentDescription = "نشان همراه‌یار",
-                                tint = Color.White,
-                                modifier = Modifier.padding(11.dp)
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                "همراه‌یار",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF064B43)
-                            )
-                            Text(
-                                "همراه هوشمند زندگی روزمره",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF47736D)
-                            )
-                        }
-                    }
+                    Icon(Icons.Default.Add, contentDescription = "ثبت کار جدید")
                 }
                 if (selectedTab == 2) {
                     FinanceScreen(database, Modifier.weight(1f))
@@ -517,8 +489,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                     database.taskDao().update(
                                         existing.copy(title = title, category = category,
                                             priority = priority, dueAtMillis = due)
-                                    )
-                                    existing.id
+                                    )                                    existing.id
                                 }
                             }
                             if (due != null) scheduleReminder(id, title, due)
@@ -777,8 +748,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                     editingTransactionId = null
                     editingSpentAtMillis = null
                     title = ""
-                    amount = ""
-                    category = "خوراک"
+                    amount = ""                    category = "خوراک"
                     transactionType = "هزینه"
                     showDialog = false
                 }) { Text("انصراف") }
@@ -1037,8 +1007,7 @@ private fun LifeHubScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { showExportPasswordDialog = true }) { Text("پشتیبان‌گیری رمزگذاری‌شده") }
             OutlinedButton(onClick = { showRestoreWarning = true }) {
-                Text("بازیابی اطلاعات")
-            }
+                Text("بازیابی اطلاعات")            }
         }
         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(modules) { module ->
@@ -1297,8 +1266,7 @@ private fun LifeHubScreen(
                         }
                     }
                     title = ""; details = ""; amount = ""; dueAt = null; repeatIntervalDays = null; reminderType = ReminderType.GENERAL; showForm = false
-                }) { Text("ذخیره") }
-            },
+                }) { Text("ذخیره") }            },
             dismissButton = { TextButton(onClick = { showForm = false }) { Text("انصراف") } })
     }
     if (showDatePicker) {
