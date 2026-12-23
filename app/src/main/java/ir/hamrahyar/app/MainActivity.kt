@@ -83,6 +83,7 @@ import ir.hamrahyar.app.reminders.ReminderScheduler
 import ir.hamrahyar.app.reminders.ScheduledCommunicationsScreen
 import ir.hamrahyar.app.documents.DocumentHubScreen
 import ir.hamrahyar.app.shopping.ShoppingHubScreen
+import ir.hamrahyar.app.vehicles.VehicleHubScreen
 import ir.hamrahyar.app.documents.DocumentExpirationScheduler
 import ir.hamrahyar.app.reminders.ReminderType
 import kotlinx.coroutines.Dispatchers
@@ -524,6 +525,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     val scope = rememberCoroutineScope()
     var showDialog by remember { mutableStateOf(false) }
     var showShoppingHub by remember { mutableStateOf(false) }
+    var showVehicleHub by remember { mutableStateOf(false) }
     var editingTransactionId by remember { mutableStateOf<Long?>(null) }
     var editingSpentAtMillis by remember { mutableStateOf<Long?>(null) }
     var title by remember { mutableStateOf("") }
@@ -540,6 +542,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text("مدیریت مالی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             TextButton(onClick = { showShoppingHub = true }) { Text("فهرست خرید") }
+            TextButton(onClick = { showVehicleHub = true }) { Text("خودرو") }
         }
         Card(shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)) {
@@ -708,6 +711,16 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                 }) { Text("انصراف") }
             }
         )
+    }
+    if (showVehicleHub) {
+        Dialog(
+            onDismissRequest = { showVehicleHub = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                VehicleHubScreen(database = database, onBack = { showVehicleHub = false })
+            }
+        }
     }
     if (showShoppingHub) {
         Dialog(
