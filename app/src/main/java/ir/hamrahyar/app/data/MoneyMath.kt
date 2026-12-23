@@ -17,6 +17,20 @@ object MoneyMath {
     fun subtract(left: Long, right: Long): Long =
         BigInteger.valueOf(left).subtract(BigInteger.valueOf(right)).coerceToLong()
 
+    fun outstandingTotal(
+        obligations: Iterable<ObligationEntity>,
+        payments: Iterable<ObligationPaymentEntity>
+    ): Long {
+        val paidByObligation = payments.groupBy { it.obligationId }
+        val total = obligations.fold(BigInteger.ZERO) { acc, obligation ->
+            val paid = paidByObligation[obligation.id].orEmpty().fold(BigInteger.ZERO) { sum, payment ->
+                sum.add(BigInteger.valueOf(payment.amountToman))
+            }
+            acc.add(BigInteger.valueOf(obligation.amountToman).subtract(paid))
+        }
+        return total.coerceToLong()
+    }
+
     private fun BigInteger.coerceToLong(): Long = when {
         this > max -> Long.MAX_VALUE
         this < min -> Long.MIN_VALUE
