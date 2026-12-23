@@ -297,6 +297,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         selectedCategory = "شخصی"
                         selectedPriority = 2
                         dueAtMillis = null
+                        selectedCustomSoundUri = null
                         selectedReminderSound = ReminderAudioSettings.SOUND_NOTIFICATION
                         selectedReminderVibration = ReminderAudioSettings.VIBRATION_DEFAULT
                         showAddDialog = true
@@ -564,7 +565,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                             }
                             DropdownMenu(expanded = soundMenuExpanded,
                                 onDismissRequest = { soundMenuExpanded = false }) {
-                                ReminderAudioSettings.soundOptions.forEach { option ->
+                                ReminderAudioSettings.soundOptions.filterNot { it.first == ReminderAudioSettings.SOUND_CUSTOM }.forEach { option ->
                                     DropdownMenuItem(text = { Text(option.second) },
                                         onClick = { selectedReminderSound = option.first; soundMenuExpanded = false })
                                 }
@@ -618,7 +619,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                     database.taskDao().update(
                                         existing.copy(title = title, category = category,
                                             priority = priority, dueAtMillis = due,
-                                            reminderSound = sound, reminderVibration = vibration)
+                                            reminderSound = sound, reminderVibration = vibration,
+                                            customSoundUri = customUri)
                                     )
                                     existing.id
                                 }

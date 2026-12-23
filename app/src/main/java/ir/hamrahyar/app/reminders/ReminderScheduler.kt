@@ -84,7 +84,8 @@ object ReminderScheduler {
         anchorDay: Int,
         anchorMonth: Int,
         soundPreset: String = ReminderAudioSettings.SOUND_NOTIFICATION,
-        vibrationPattern: String = ReminderAudioSettings.VIBRATION_DEFAULT
+        vibrationPattern: String = ReminderAudioSettings.VIBRATION_DEFAULT,
+        customSoundUri: String? = null
     ) {
         val nextDue = PersianRecurrence.nextOccurrenceAfter(
             currentDueAtMillis, rule, System.currentTimeMillis(),
