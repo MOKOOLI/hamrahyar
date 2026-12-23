@@ -20,6 +20,12 @@ class MoneyMathTest {
     }
 
     @Test
+    fun remainingBalanceNeverWrapsAround() {
+        assertEquals(0L, MoneyMath.remainingBalance(Long.MIN_VALUE, Long.MAX_VALUE))
+        assertEquals(10L, MoneyMath.remainingBalance(20L, 10L))
+    }
+
+    @Test
     fun outstandingTotalIncludesPaymentsWithoutIntermediateOverflow() {
         val obligations = listOf(
             ObligationEntity(id = 1, title = "بدهی اول", amountToman = Long.MAX_VALUE, kind = "بدهی"),
