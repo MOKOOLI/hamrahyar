@@ -76,12 +76,12 @@ internal object BackupArchiveRestoreTransaction {
         } catch (replaceFailure: Exception) {
             try {
                 // Remove only resources installed by this transaction before restoring originals.
-                if (attachmentsInstalled || targetAttachments.exists() && !attachmentsBackedUp) {
+                if (attachmentsInstalled) {
                     require(!targetAttachments.exists() || delete(targetAttachments)) {
                         "پاک‌سازی پوشه پیوست‌های جدید برای بازگردانی ناموفق بود."
                     }
                 }
-                if (databaseInstalled || targetDatabase.exists() && !databaseBackedUp) {
+                if (databaseInstalled) {
                     require(!targetDatabase.exists() || delete(targetDatabase)) {
                         "پاک‌سازی دیتابیس جدید برای بازگردانی ناموفق بود."
                     }
