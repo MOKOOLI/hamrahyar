@@ -37,6 +37,22 @@ class VehicleMaintenanceStatusTest {
     }
 
     @Test
+    fun handlesZeroAndMaximumLongMileageWithoutOverflow() {
+        assertEquals(
+            VehicleMaintenanceDueStatus(isDue = false, remainingKm = Long.MAX_VALUE),
+            VehicleMaintenanceStatus.evaluate(0L, Long.MAX_VALUE)
+        )
+        assertEquals(
+            VehicleMaintenanceDueStatus(isDue = false, remainingKm = 1L),
+            VehicleMaintenanceStatus.evaluate(Long.MAX_VALUE - 1L, Long.MAX_VALUE)
+        )
+        assertEquals(
+            VehicleMaintenanceDueStatus(isDue = true, remainingKm = 0L),
+            VehicleMaintenanceStatus.evaluate(Long.MAX_VALUE, Long.MAX_VALUE)
+        )
+    }
+
+    @Test
     fun rejectsNegativeOdometerValues() {
         assertFalse(runCatching { VehicleMaintenanceStatus.evaluate(-1L, 100L) }.isSuccess)
         assertFalse(runCatching { VehicleMaintenanceStatus.evaluate(100L, -1L) }.isSuccess)
