@@ -46,6 +46,8 @@ internal object BackupArchiveCodec {
             "اندازه پایگاه داده برای پشتیبان‌گیری معتبر نیست."
         }
         require(attachments.size <= MAX_ATTACHMENTS) { "تعداد پیوست‌ها از حد مجاز بیشتر است." }
+        val totalPayloadBytes = databaseFile.length() + attachments.sumOf { it.sizeBytes }
+        require(totalPayloadBytes <= MAX_TOTAL_BYTES) { "حجم کل پشتیبان از حد مجاز بیشتر است." }
         require(attachments.map { it.storedFileName }.distinct().size == attachments.size) {
             "نام فایل پیوست تکراری است."
         }
