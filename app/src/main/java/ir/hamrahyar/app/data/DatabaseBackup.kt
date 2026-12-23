@@ -219,7 +219,8 @@ object DatabaseBackup {
         currentDirectory.listFiles().orEmpty()
             .filterNot { DocumentAttachmentStore.isSafeStoredFileName(it.name) }
             .forEach { existing ->
-                require(existing.isFile && existing.canonicalFile.parentFile == currentDirectory.canonicalFile) {
+                require(!Files.isSymbolicLink(existing.toPath()) && existing.isFile &&
+                    existing.canonicalFile.parentFile == currentDirectory.canonicalFile) {
                     "پوشه پیوست‌ها شامل پوشه یا پیوند ناشناخته است؛ برای جلوگیری از حذف داده، بازیابی متوقف شد."
                 }
                 val preserved = File(stagedDirectory, existing.name)
