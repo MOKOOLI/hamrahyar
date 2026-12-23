@@ -86,6 +86,7 @@ fun ShoppingHubScreen(
     val shoppingItems by itemsFlow.collectAsState(initial = emptyList())
     val total = ShoppingMath.total(shoppingItems)
     val purchasedTotal = ShoppingMath.total(shoppingItems, purchasedOnly = true)
+    val unpricedPurchasedCount = ShoppingMath.unpricedPurchasedCount(shoppingItems)
     val visibleItems = ShoppingFilter.sort(ShoppingFilter.filter(shoppingItems, itemSearchQuery), sortOrder)
     LaunchedEffect(selectedListId) { itemSearchQuery = "" }
 
@@ -193,7 +194,14 @@ fun ShoppingHubScreen(
                     SummaryValue("خریداری‌شده", purchasedTotal, Modifier.weight(1f))
                 }
             }
-            if (!showTemplates && purchasedTotal > 0L && selectedList.financialExpenseId == null) {
+            if (!showTemplates && unpricedPurchasedCount > 0) {
+                Text(
+                    "قیمت ${unpricedPurchasedCount} قلم خریداری‌شده ثبت نشده است؛ برای جلوگیری از ثبت هزینه ناقص، ابتدا قیمت همه اقلام خریداری‌شده را وارد کن.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            if (!showTemplates && purchasedTotal > 0L && unpricedPurchasedCount == 0 && selectedList.financialExpenseId == null) {
                 OutlinedButton(onClick = {
                     scope.launch(Dispatchers.IO) {
                         val saved = database.recordShoppingExpense(selectedList.id)
