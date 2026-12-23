@@ -84,6 +84,49 @@ class DatabaseBackupExportTest {
         assertTrue(deleted)
     }
 
+    @Test
+    fun closeFailureDeletesCreatedDestination() = withTempArchive { archive ->
+        var deleted = false
+        val closeFailure = IOException("simulated provider close failure")
+        val output = object : OutputStream() {
+            override fun write(value: Int) = Unit
+            override fun write(bytes: ByteArray, offset: Int, length: Int) = Unit
+            override fun close() { throw closeFailure }
+        }
+
+        val actual = runCatching {
+            DatabaseBackup.writeArchiveToDestination(
+                archive = archive,
+                openOutput = { output },
+                deleteCreatedDestination = { deleted = true; true }
+            )
+        }.exceptionOrNull()
+
+        assertSame(closeFailure, actual)
+        assertTrue(deleted)
+    }
+
+    @Test
+    fun cleanupExceptionIsPreservedAsSuppressedFailure() = withTempArchive { archive ->
+        val writeFailure = IOException("simulated provider write failure")
+        val cleanupFailure = SecurityException("provider denied document deletion")
+        val output = object : OutputStream() {
+            override fun write(value: Int) { throw writeFailure }
+        }
+
+        val actual = runCatching {
+            DatabaseBackup.writeArchiveToDestination(
+                archive = archive,
+                openOutput = { output },
+                deleteCreatedDestination = { throw cleanupFailure }
+            )
+        }.exceptionOrNull()
+
+        assertSame(writeFailure, actual)
+        assertEquals(1, actual?.suppressed?.size)
+        assertSame(cleanupFailure, actual?.suppressed?.single())
+    }
+
     private fun withTempArchive(block: (File) -> Unit) {
         val root = createTempDirectory("hamrahyar-export-test").toFile()
         try {
