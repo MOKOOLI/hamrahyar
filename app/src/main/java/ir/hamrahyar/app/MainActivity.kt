@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.DateRange
@@ -210,9 +211,17 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     MaterialTheme(
         colorScheme = lightColorScheme(
             primary = Color(0xFF087F72),
-            secondary = Color(0xFF526B65),
-            background = Color(0xFFF6F8F7),
-            surface = Color.White
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFD8F3ED),
+            onPrimaryContainer = Color(0xFF064B43),
+            secondary = Color(0xFF66558F),
+            onSecondary = Color.White,
+            secondaryContainer = Color(0xFFEDE7FA),
+            tertiary = Color(0xFFE28B48),
+            background = Color(0xFFF4F7F8),
+            surface = Color(0xFFFFFEFC),
+            surfaceVariant = Color(0xFFEAF0F1),
+            onSurfaceVariant = Color(0xFF52636A)
         )
     ) {
         Scaffold(
@@ -257,8 +266,43 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     .padding(horizontal = 20.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                Text("همراه‌یار", style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE2F3F0))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFF087F72),
+                            modifier = Modifier.padding(1.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.AutoAwesome,
+                                contentDescription = "نشان همراه‌یار",
+                                tint = Color.White,
+                                modifier = Modifier.padding(11.dp)
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "همراه‌یار",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF064B43)
+                            )
+                            Text(
+                                "همراه هوشمند زندگی روزمره",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF47736D)
+                            )
+                        }
+                    }
+                }
                 if (selectedTab == 2) {
                     FinanceScreen(database, Modifier.weight(1f))
                 } else if (selectedTab == 3) {
@@ -276,9 +320,28 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 } else if (selectedTab == 1) {
                     CalendarScreen(tasks, Modifier.weight(1f))
                 } else {
-                Text("سلام! امروز چه کارهایی داری؟",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold)
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF087F72))
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            "سلام، روزت بخیر 🌿",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Text(
+                            "امروز را با آرامش و برنامه‌ریزی پیش ببر.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFFE0F4EF)
+                        )
+                    }
+                }
                 if (reminderPermissionDenied) {
                     Card(shape = RoundedCornerShape(14.dp)) {
                         Text("مجوز اعلان داده نشد؛ کارها ذخیره می‌شوند اما یادآوری نمایش داده نمی‌شود.",
@@ -288,8 +351,18 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SummaryCard("کارهای باقی‌مانده", tasks.count { !it.isDone }.toString(), Modifier.weight(1f))
-                    SummaryCard("انجام‌شده", tasks.count { it.isDone }.toString(), Modifier.weight(1f))
+                    SummaryCard(
+                        "کارهای باقی‌مانده",
+                        tasks.count { !it.isDone }.toString(),
+                        Modifier.weight(1f),
+                        Color(0xFFE5F3F1)
+                    )
+                    SummaryCard(
+                        "انجام‌شده",
+                        tasks.count { it.isDone }.toString(),
+                        Modifier.weight(1f),
+                        Color(0xFFF0EAF9)
+                    )
                 }
                 if (expiringDocuments.isNotEmpty()) {
                     Card(shape = RoundedCornerShape(14.dp)) {
@@ -297,8 +370,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                             Modifier.fillMaxWidth().padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("اسناد نیازمند پیگیری", fontWeight = FontWeight.SemiBold)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {                                Text("اسناد نیازمند پیگیری", fontWeight = FontWeight.SemiBold)
                                 Text(
                                     "${expiringDocuments.size} سند منقضی‌شده یا دارای موعد انقضا در ۳۰ روز آینده",
                                     style = MaterialTheme.typography.bodySmall,
@@ -597,8 +669,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                                 fontWeight = FontWeight.Bold,
                                 color = if (item.transactionType == "درآمد") Color(0xFF16734A) else Color(0xFFB54735)
                             )
-                            TextButton(onClick = {
-                                editingTransactionId = item.id
+                            TextButton(onClick = {                                editingTransactionId = item.id
                                 editingSpentAtMillis = item.spentAtMillis
                                 title = item.title
                                 amount = item.amountToman.toString()
@@ -897,8 +968,7 @@ private fun LifeHubScreen(
     database: HamrahYarDatabase,
     modifier: Modifier = Modifier,
     onScheduleReminder: (Long, String, Long, String, Int?) -> Unit
-) {
-    val modules = listOf("اسناد و مدارک", "خانه و خانواده", "خودرو",
+) {    val modules = listOf("اسناد و مدارک", "خانه و خانواده", "خودرو",
         "سلامت و یادآوری", "کار و تحصیل", "سفر و برنامه‌ریزی", "قبض‌ها و پرداخت‌های دوره‌ای")
     var selectedModule by remember { mutableStateOf(modules.first()) }
     val entries by database.lifeEntryDao().observeModule(selectedModule).collectAsState(initial = emptyList())
@@ -1197,8 +1267,7 @@ private fun LifeHubScreen(
                             365 -> "سالانه شمسی"; else -> "بدون تکرار"
                         })
                     }
-                    DropdownMenu(expanded = repeatMenuExpanded, onDismissRequest = { repeatMenuExpanded = false }) {
-                        listOf(null to "بدون تکرار", 1 to "روزانه", 7 to "هفتگی",
+                    DropdownMenu(expanded = repeatMenuExpanded, onDismissRequest = { repeatMenuExpanded = false }) {                        listOf(null to "بدون تکرار", 1 to "روزانه", 7 to "هفتگی",
                             30 to "ماهانه شمسی", 365 to "سالانه شمسی")
                             .forEach { (days, label) ->
                                 DropdownMenuItem(text = { Text(label) }, onClick = {
@@ -1349,13 +1418,26 @@ private fun PriorityPicker(value: Int, onSelected: (Int) -> Unit) {
 }
 
 @Composable
-private fun SummaryCard(title: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
+private fun SummaryCard(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surface
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = containerColor)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(title, style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(value, style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold)
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary)
         }
     }
 }
