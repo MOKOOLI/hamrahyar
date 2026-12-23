@@ -127,6 +127,52 @@ object DatabaseBackup {
         }
     }
 
+    /**
+     * Confirms that an extracted archive describes exactly the attachment metadata
+     * stored in its own Room database. Call only after validateBackup has accepted
+     * the database schema; this prevents restoring files that Room does not reference
+     * (or silently dropping attachment rows whose files are absent from the archive).
+     */
+    internal fun validateArchiveAttachmentMetadata(
+        databaseFile: File,
+        archiveAttachments: List<BackupArchiveCodec.AttachmentRecord>
+    ) {
+        require(databaseFile.isFile) { "پایگاه داده استخراج‌شده پیدا نشد." }
+        val expected = archiveAttachments.associateBy { it.storedFileName }
+        require(expected.size == archiveAttachments.size) {
+            "فهرست آرشیو شامل نام فایل پیوست تکراری است."
+        }
+        val database = SQLiteDatabase.openDatabase(
+            databaseFile.absolutePath,
+            null,
+            SQLiteDatabase.OPEN_READONLY
+        )
+        try {
+            val actual = linkedMapOf<String, BackupArchiveCodec.AttachmentRecord>()
+            database.rawQuery(
+                "SELECT storedFileName, mimeType, sizeBytes, sha256 FROM document_attachments",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val record = BackupArchiveCodec.AttachmentRecord(
+                        storedFileName = cursor.getString(0),
+                        mimeType = cursor.getString(1),
+                        sizeBytes = cursor.getLong(2),
+                        sha256 = cursor.getString(3)
+                    )
+                    require(actual.put(record.storedFileName, record) == null) {
+                        "پایگاه داده شامل نام پیوست تکراری است."
+                    }
+                }
+            }
+            require(actual == expected) {
+                "فهرست پیوست‌های آرشیو با اطلاعات پیوست‌های پایگاه داده یکسان نیست."
+            }
+        } finally {
+            database.close()
+        }
+    }
+
     internal fun validateBackup(context: Context, file: File) {
         require(file.isFile && file.length() >= 100L) {
             "فایل پشتیبان ناقص یا خالی است."
