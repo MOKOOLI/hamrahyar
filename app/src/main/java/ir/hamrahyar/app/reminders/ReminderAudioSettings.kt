@@ -6,7 +6,7 @@ import android.net.Uri
 object ReminderAudioSettings {
  const val SOUND_NOTIFICATION="notification"; const val SOUND_RINGTONE="ringtone"; const val SOUND_ALARM="alarm"; const val SOUND_SILENT="silent"
  const val VIBRATION_DEFAULT="default"; const val VIBRATION_SHORT="short"; const val VIBRATION_RHYTHMIC="rhythmic"; const val VIBRATION_OFF="off"
- val soundOptions=listOf(SOUND_NOTIFICATION to "صدای اعلان پیش‌فرض",SOUND_RINGTONE to "زنگ ملایم گوشی",SOUND_ALARM to "صدای هشدار گوشی",SOUND_SILENT to "بی‌صدا")
+ val soundOptions=listOf(SOUND_NOTIFICATION to "صدای اعلان پیش‌فرض",SOUND_RINGTONE to "زنگ پیش‌فرض گوشی",SOUND_ALARM to "صدای هشدار گوشی",SOUND_SILENT to "بی‌صدا")
  val vibrationOptions=listOf(VIBRATION_DEFAULT to "لرزش معمولی",VIBRATION_SHORT to "لرزش کوتاه",VIBRATION_RHYTHMIC to "لرزش ریتمیک",VIBRATION_OFF to "بدون لرزش")
  fun normalizeSound(value:String?):String=soundOptions.firstOrNull{it.first==value}?.first?:SOUND_NOTIFICATION
  fun normalizeVibration(value:String?):String=vibrationOptions.firstOrNull{it.first==value}?.first?:VIBRATION_DEFAULT
