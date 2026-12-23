@@ -1,5 +1,8 @@
 package ir.hamrahyar.app.documents
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -20,6 +23,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,6 +51,11 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
     val dao = remember(database) { database.documentDao() }
     val documents by dao.observeActive().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (!granted) Toast.makeText(context, "مجوز اعلان داده نشد؛ موعد انقضا در فهرست اسناد باقی می‌ماند.", Toast.LENGTH_LONG).show()
+    }
     var search by remember { mutableStateOf("") }
     var showForm by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<DocumentEntity?>(null) }
@@ -193,7 +204,15 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
                                 dao.findById(savedId)
                             }
                         }.onSuccess { savedDocument ->
-                            savedDocument?.let { DocumentExpirationScheduler.schedule(context, it) }
+                            savedDocument?.let { saved ->
+                                DocumentExpirationScheduler.schedule(context, saved)
+                                if (saved.expirationAtMillis != null && Build.VERSION.SDK_INT >= 33 &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                                    != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
                             Toast.makeText(context, "اطلاعات سند ذخیره شد.", Toast.LENGTH_SHORT).show()
                             resetForm()
                         }.onFailure { error ->
