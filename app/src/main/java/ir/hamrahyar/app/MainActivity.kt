@@ -84,6 +84,7 @@ import ir.hamrahyar.app.reminders.ReminderType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -120,10 +121,12 @@ class MainActivity : ComponentActivity() {
         val database = HamrahYarDatabase.getInstance(applicationContext)
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val knownAttachmentNames = database.documentAttachmentDao().getAll()
-                    .mapTo(mutableSetOf()) { it.storedFileName }
-                val removedOrphans = ir.hamrahyar.app.documents.DocumentAttachmentStore
-                    .removeOrphanedPrivateFiles(applicationContext, knownAttachmentNames)
+                val removedOrphans = ir.hamrahyar.app.documents.DocumentAttachmentStore.storageMutex.withLock {
+                    val knownAttachmentNames = database.documentAttachmentDao().getAll()
+                        .mapTo(mutableSetOf()) { it.storedFileName }
+                    ir.hamrahyar.app.documents.DocumentAttachmentStore
+                        .removeOrphanedPrivateFiles(applicationContext, knownAttachmentNames)
+                }
                 if (removedOrphans > 0) {
                     Log.i("DocumentAttachments", "تعداد فایل‌های موقت/یتیم پاک‌شده: $removedOrphans")
                 }
