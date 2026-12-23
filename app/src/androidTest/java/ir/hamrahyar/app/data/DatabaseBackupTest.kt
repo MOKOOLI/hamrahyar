@@ -53,6 +53,57 @@ class DatabaseBackupTest {
     }
 
     @Test
+    fun archiveAttachmentMetadataMustExactlyMatchRoomRows() = runBlocking {
+        val name = "archive-metadata-${UUID.randomUUID()}.db"
+        val backup = File(context.cacheDir, "archive-metadata-copy-${UUID.randomUUID()}.db")
+        val database = Room.databaseBuilder(context, HamrahYarDatabase::class.java, name).build()
+        try {
+            val documentId = database.documentDao().insert(
+                DocumentEntity(title = "سند آزمون", category = "شخصی")
+            )
+            val attachment = BackupArchiveCodec.AttachmentRecord(
+                storedFileName = "${UUID.randomUUID()}.pdf",
+                mimeType = "application/pdf",
+                sizeBytes = 12L,
+                sha256 = "a".repeat(64)
+            )
+            database.documentAttachmentDao().insert(
+                DocumentAttachmentEntity(
+                    documentId = documentId,
+                    displayName = "آزمون.pdf",
+                    mimeType = attachment.mimeType,
+                    sizeBytes = attachment.sizeBytes,
+                    storedFileName = attachment.storedFileName,
+                    sha256 = attachment.sha256
+                )
+            )
+            database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+                assertTrue(cursor.moveToFirst() && cursor.getInt(0) == 0)
+            }
+            database.close()
+            context.getDatabasePath(name).copyTo(backup, overwrite = true)
+
+            DatabaseBackup.validateBackup(context, backup)
+            DatabaseBackup.validateArchiveAttachmentMetadata(backup, listOf(attachment))
+
+            val mismatch = attachment.copy(sizeBytes = attachment.sizeBytes + 1)
+            val rejected = runCatching {
+                DatabaseBackup.validateArchiveAttachmentMetadata(backup, listOf(mismatch))
+            }
+            assertTrue("تفاوت اندازه پیوست باید رد شود", rejected.isFailure)
+
+            val missing = runCatching {
+                DatabaseBackup.validateArchiveAttachmentMetadata(backup, emptyList())
+            }
+            assertTrue("حذف پیوست ثبت‌شده از manifest باید رد شود", missing.isFailure)
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+            backup.delete()
+        }
+    }
+
+    @Test
     fun rejectsSqliteFileWithoutHamrahYarRoomTables() {
         val file = File(context.cacheDir, "backup-invalid-${UUID.randomUUID()}.db")
         val db = SQLiteDatabase.openOrCreateDatabase(file, null)
