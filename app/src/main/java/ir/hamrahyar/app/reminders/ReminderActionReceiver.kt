@@ -19,6 +19,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
         val message = intent.getStringExtra(ReminderWorker.KEY_MESSAGE)
             ?.takeIf { it.isNotBlank() } ?: "زمان انجام یادآوری ثبت‌شده رسیده است."
         val notificationId = intent.getIntExtra(ReminderWorker.KEY_NOTIFICATION_ID, 0)
+        val minutes = SnoozeSettings.normalize(intent.getLongExtra(EXTRA_SNOOZE_MINUTES, SnoozeSettings.DEFAULT_MINUTES))
         val soundPreset = ReminderAudioSettings.normalizeSound(intent.getStringExtra(ReminderWorker.KEY_SOUND_PRESET))
         val vibrationPattern = ReminderAudioSettings.normalizeVibration(intent.getStringExtra(ReminderWorker.KEY_VIBRATION_PATTERN))
         val customSoundUri = intent.getStringExtra(ReminderWorker.KEY_CUSTOM_SOUND_URI)
@@ -33,7 +34,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
             .build()
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInputData(input)
-            .setInitialDelay(SNOOZE_MINUTES, TimeUnit.MINUTES)
+            .setInitialDelay(minutes, TimeUnit.MINUTES)
             .build()
 
         WorkManager.getInstance(context).enqueueUniqueWork(
@@ -45,6 +46,6 @@ class ReminderActionReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_SNOOZE = "ir.hamrahyar.app.action.SNOOZE_REMINDER"
-        const val SNOOZE_MINUTES = 15L
+        const val EXTRA_SNOOZE_MINUTES = "snooze_minutes"
     }
 }
