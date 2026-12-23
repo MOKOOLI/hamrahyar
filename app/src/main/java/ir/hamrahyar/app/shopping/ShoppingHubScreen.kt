@@ -66,6 +66,7 @@ fun ShoppingHubScreen(
     var unit by remember { mutableStateOf("عدد") }
     var unitPrice by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("متفرقه") }
+    var itemSearchQuery by remember { mutableStateOf("") }
     var validationError by remember { mutableStateOf<String?>(null) }
 
     val visibleLists = if (showTemplates) templates else lists
@@ -81,6 +82,11 @@ fun ShoppingHubScreen(
     val shoppingItems by itemsFlow.collectAsState(initial = emptyList())
     val total = ShoppingMath.total(shoppingItems)
     val purchasedTotal = ShoppingMath.total(shoppingItems, purchasedOnly = true)
+    val visibleItems = shoppingItems.filter { item ->
+        item.name.contains(itemSearchQuery.trim(), ignoreCase = true) ||
+            item.category.contains(itemSearchQuery.trim(), ignoreCase = true)
+    }
+    LaunchedEffect(selectedListId) { itemSearchQuery = "" }
 
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -167,11 +173,22 @@ fun ShoppingHubScreen(
                     itemName = ""; quantity = "1"; unit = "عدد"; unitPrice = ""; category = "متفرقه"; validationError = null; showAddItem = true
                 }, modifier = Modifier.fillMaxWidth()) { Text("افزودن کالا") }
             }
+            if (shoppingItems.isNotEmpty()) {
+                OutlinedTextField(
+                    value = itemSearchQuery,
+                    onValueChange = { itemSearchQuery = it },
+                    label = { Text("جست‌وجوی کالا یا دسته‌بندی") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
             if (shoppingItems.isEmpty()) {
                 Card(shape = RoundedCornerShape(14.dp)) { Text("هنوز کالایی در این فهرست نیست.", modifier = Modifier.padding(14.dp)) }
+            } else if (visibleItems.isEmpty()) {
+                Card(shape = RoundedCornerShape(14.dp)) { Text("کالایی با این عبارت پیدا نشد.", modifier = Modifier.padding(14.dp)) }
             } else {
                 LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(shoppingItems, key = { it.id }) { item ->
+                    items(visibleItems, key = { it.id }) { item ->
                         Card(shape = RoundedCornerShape(14.dp)) {
                             Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(
