@@ -44,7 +44,10 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                             ReminderType.fromKey(entry.reminderType).notificationMessage
                         )
                     } else {
-                        ReminderScheduler.schedule(\n                            appContext, reminderId, entry.title, dueAt,\n                            ReminderType.fromKey(entry.reminderType).notificationMessage\n                        )
+                        ReminderScheduler.schedule(
+                            appContext, reminderId, entry.title, dueAt,
+                            ReminderType.fromKey(entry.reminderType).notificationMessage
+                        )
                     }
                 }
             } catch (error: Exception) {
