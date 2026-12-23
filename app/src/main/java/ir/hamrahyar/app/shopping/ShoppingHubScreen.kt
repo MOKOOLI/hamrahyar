@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.room.withTransaction
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import ir.hamrahyar.app.data.ShoppingInputValidator
+import ir.hamrahyar.app.data.ShoppingFilter
 import ir.hamrahyar.app.data.ShoppingItemEntity
 import ir.hamrahyar.app.data.ShoppingListEntity
 import ir.hamrahyar.app.data.ShoppingMath
@@ -82,10 +83,7 @@ fun ShoppingHubScreen(
     val shoppingItems by itemsFlow.collectAsState(initial = emptyList())
     val total = ShoppingMath.total(shoppingItems)
     val purchasedTotal = ShoppingMath.total(shoppingItems, purchasedOnly = true)
-    val visibleItems = shoppingItems.filter { item ->
-        item.name.contains(itemSearchQuery.trim(), ignoreCase = true) ||
-            item.category.contains(itemSearchQuery.trim(), ignoreCase = true)
-    }
+    val visibleItems = ShoppingFilter.filter(shoppingItems, itemSearchQuery)
     LaunchedEffect(selectedListId) { itemSearchQuery = "" }
 
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
