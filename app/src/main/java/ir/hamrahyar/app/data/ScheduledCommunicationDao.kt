@@ -37,4 +37,7 @@ interface ScheduledCommunicationDao {
 
     @Query("UPDATE scheduled_communications SET status = 'completed', updatedAtMillis = :updatedAtMillis WHERE id = :id AND status IN ('due', 'opened')")
     suspend fun markCompleted(id: Long, updatedAtMillis: Long = System.currentTimeMillis()): Int
+
+    @Query("DELETE FROM scheduled_communications WHERE id = :id AND status = 'scheduled'")
+    suspend fun deleteUnscheduled(id: Long): Int
 }
