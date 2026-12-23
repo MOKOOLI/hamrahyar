@@ -18,4 +18,20 @@ class DocumentAttachmentStoreTest {
     fun attachmentSizeLimitIsTwentyMegabytes() {
         assertTrue(DocumentAttachmentStore.MAX_FILE_SIZE_BYTES == 20L * 1024L * 1024L)
     }
+
+    @Test
+    fun orphanDetectionKeepsOnlyGeneratedFilesNotReferencedByDatabase() {
+        val known = setOf("123e4567-e89b-12d3-a456-426614174000.pdf")
+        val orphans = DocumentAttachmentStore.findOrphanedStoredNames(
+            listOf(
+                "123e4567-e89b-12d3-a456-426614174000.pdf",
+                "123e4567-e89b-12d3-a456-426614174001.png",
+                "../outside.pdf",
+                "notes.txt"
+            ),
+            known
+        )
+        assertEquals(listOf("123e4567-e89b-12d3-a456-426614174001.png"), orphans)
+    }
+
 }
