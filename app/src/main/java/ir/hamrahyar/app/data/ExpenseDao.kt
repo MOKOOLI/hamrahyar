@@ -5,17 +5,22 @@ import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 @Dao
 interface ExpenseDao {
     @Query("SELECT * FROM expenses ORDER BY spentAtMillis DESC, id DESC")
     fun observeAll(): Flow<List<ExpenseEntity>>
 
-    @Query("SELECT COALESCE(SUM(amountToman), 0) FROM expenses WHERE transactionType = 'هزینه'")
-    fun observeTotalExpensesToman(): Flow<Long>
+    @Query("SELECT amountToman FROM expenses WHERE transactionType = 'هزینه'")
+    fun observeExpenseAmounts(): Flow<List<Long>>
 
-    @Query("SELECT COALESCE(SUM(amountToman), 0) FROM expenses WHERE transactionType = 'درآمد'")
-    fun observeTotalIncomeToman(): Flow<Long>
+    @Query("SELECT amountToman FROM expenses WHERE transactionType = 'درآمد'")
+    fun observeIncomeAmounts(): Flow<List<Long>>
+
+    fun observeTotalExpensesToman(): Flow<Long> = observeExpenseAmounts().map(MoneyMath::sum)
+
+    fun observeTotalIncomeToman(): Flow<Long> = observeIncomeAmounts().map(MoneyMath::sum)
 
     @Query("SELECT COALESCE(SUM(amountToman), 0) FROM expenses WHERE transactionType = 'هزینه' AND category = :category AND spentAtMillis >= :fromMillis AND spentAtMillis < :untilMillis")
     fun observeCategoryExpensesBetween(category: String, fromMillis: Long, untilMillis: Long): Flow<Long>
