@@ -131,4 +131,68 @@ class LifeEntryMigrationTest {
         }
     }
 
+    @Test
+    fun migrationTenToElevenCreatesDocumentsAndPreservesExistingCommunicationRows() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val callback = object : SupportSQLiteOpenHelper.Callback(10) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE scheduled_communications (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        recipientName TEXT NOT NULL,
+                        destination TEXT NOT NULL,
+                        channel TEXT NOT NULL,
+                        subject TEXT NOT NULL,
+                        body TEXT NOT NULL,
+                        scheduledAtMillis INTEGER NOT NULL,
+                        timeZoneId TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        relatedLifeEntryId INTEGER,
+                        createdAtMillis INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    INSERT INTO scheduled_communications
+                    (id, recipientName, destination, channel, subject, body, scheduledAtMillis,
+                     timeZoneId, status, relatedLifeEntryId, createdAtMillis, updatedAtMillis)
+                    VALUES (9, 'آزمون', '09120000000', 'sms', '', 'متن', 1900000000000,
+                            'Asia/Tehran', 'scheduled', NULL, 1800000000000, 1800000000000)
+                """.trimIndent())
+            }
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name("migration-v10-test.db")
+                .callback(callback)
+                .build()
+        )
+        try {
+            val db = helper.writableDatabase
+            HamrahYarDatabase.MIGRATION_10_11.migrate(db)
+            db.query("SELECT id, recipientName, body FROM scheduled_communications WHERE id = 9").use { cursor ->
+                check(cursor.moveToFirst()) { "رکورد ارتباط موجود پس از مهاجرت حذف شده است" }
+                assertEquals(9L, cursor.getLong(0))
+                assertEquals("آزمون", cursor.getString(1))
+                assertEquals("متن", cursor.getString(2))
+            }
+            db.query("PRAGMA table_info(documents)").use { cursor ->
+                val columns = mutableSetOf<String>()
+                while (cursor.moveToNext()) columns += cursor.getString(1)
+                assertTrue(columns.containsAll(setOf(
+                    "title", "category", "issuer", "documentNumber", "ownerLocalId",
+                    "issueAtMillis", "expirationAtMillis", "notes", "reminderDaysBefore",
+                    "isArchived", "createdAtMillis", "updatedAtMillis"
+                )))
+            }
+            db.query("SELECT name FROM sqlite_master WHERE type='index' AND name='index_documents_expirationAtMillis'").use { cursor ->
+                assertTrue("شاخص تاریخ انقضای اسناد ساخته نشده است", cursor.moveToFirst())
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase("migration-v10-test.db")
+        }
+    }
+
 }
