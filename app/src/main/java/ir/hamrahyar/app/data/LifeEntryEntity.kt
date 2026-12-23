@@ -17,5 +17,6 @@ data class LifeEntryEntity(
     @ColumnInfo(defaultValue = "'general'") val reminderType: String = "general",
     val createdAtMillis: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "'notification'") val reminderSound: String = "notification",
-    @ColumnInfo(defaultValue = "'default'") val reminderVibration: String = "default"
+    @ColumnInfo(defaultValue = "'default'") val reminderVibration: String = "default",
+    val customSoundUri: String? = null
 )

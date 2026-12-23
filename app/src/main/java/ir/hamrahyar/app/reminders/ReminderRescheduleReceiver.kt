@@ -60,13 +60,13 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                         ReminderScheduler.scheduleRecurring(
                             appContext, reminderId, entry.title, dueAt, intervalDays,
                             ReminderType.fromKey(entry.reminderType).notificationMessage,
-                            entry.reminderSound, entry.reminderVibration
+                            entry.reminderSound, entry.reminderVibration, entry.customSoundUri
                         )
                     } else {
                         ReminderScheduler.schedule(
                             appContext, reminderId, entry.title, dueAt,
                             ReminderType.fromKey(entry.reminderType).notificationMessage,
-                            entry.reminderSound, entry.reminderVibration
+                            entry.reminderSound, entry.reminderVibration, entry.customSoundUri
                         )
                     }
                 }

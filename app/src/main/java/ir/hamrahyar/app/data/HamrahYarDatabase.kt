@@ -358,6 +358,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
         internal val MIGRATION_17_18 = object : Migration(17, 18) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE tasks ADD COLUMN customSoundUri TEXT")
+                db.execSQL("ALTER TABLE life_entries ADD COLUMN customSoundUri TEXT")
             }
         }
 

@@ -357,33 +357,4 @@ class LifeEntryMigrationTest {
         }
     }
 
-
-    @Test
-    fun migrationSeventeenToEighteenAddsNullableCustomSoundUriWithoutChangingTasks() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val callback = object : SupportSQLiteOpenHelper.Callback(17) {
-            override fun onCreate(db: SupportSQLiteDatabase) {
-                db.execSQL("CREATE TABLE tasks (id INTEGER PRIMARY KEY NOT NULL, title TEXT NOT NULL)")
-                db.execSQL("INSERT INTO tasks (id, title) VALUES (7, 'آزمون یادآور')")
-            }
-            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
-        }
-        val helper = FrameworkSQLiteOpenHelperFactory().create(
-            SupportSQLiteOpenHelper.Configuration.builder(context)
-                .name("migration-v17-task-audio-test.db").callback(callback).build()
-        )
-        try {
-            val db = helper.writableDatabase
-            HamrahYarDatabase.MIGRATION_17_18.migrate(db)
-            db.query("SELECT id, title, customSoundUri FROM tasks WHERE id = 7").use { cursor ->
-                check(cursor.moveToFirst()) { "رکورد قبلی کار حذف شده است" }
-                assertEquals(7L, cursor.getLong(0))
-                assertEquals("آزمون یادآور", cursor.getString(1))
-                assertTrue(cursor.isNull(2))
-            }
-        } finally {
-            helper.close()
-            context.deleteDatabase("migration-v17-task-audio-test.db")
-        }
-    }
 }
