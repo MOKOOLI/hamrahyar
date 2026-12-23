@@ -9,12 +9,15 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.UUID
+import kotlinx.coroutines.sync.Mutex
 
 /**
  * Copies a selected document into app-private storage. It never keeps the external URI
  * and accepts only PDF/JPEG/PNG/WebP files with matching signatures.
  */
 object DocumentAttachmentStore {
+    /** Serializes file/Room metadata operations against startup orphan cleanup. */
+    val storageMutex = Mutex()
     const val MAX_FILE_SIZE_BYTES = 20L * 1024L * 1024L
     private val allowedMimeTypes = setOf("application/pdf", "image/jpeg", "image/png", "image/webp")
 
