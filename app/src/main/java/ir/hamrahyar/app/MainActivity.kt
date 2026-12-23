@@ -193,6 +193,9 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 },
                         icon = { Icon(Icons.Default.Event, contentDescription = null) },
                         label = { Text("زندگی") })
+                    NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 },
+                        icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
+                        label = { Text("ارتباطات") })
                 }
             },
             floatingActionButton = {
@@ -225,6 +228,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                             scheduleReminder(id, title, due, message, interval)
                         }
                     )
+                } else if (selectedTab == 4) {
+                    ScheduledCommunicationsScreen(database, Modifier.weight(1f))
                 } else if (selectedTab == 1) {
                     CalendarScreen(tasks, Modifier.weight(1f))
                 } else {
