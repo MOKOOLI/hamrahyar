@@ -96,4 +96,26 @@ class DocumentDaoTest {
         assertEquals(8_000L, dao.findById(id)?.expirationReminderNotifiedForMillis)
     }
 
+
+    @Test
+    fun storesAttachmentMetadataAndListsItForItsDocument() = runBlocking {
+        val databaseDao = database.documentDao()
+        val documentId = databaseDao.insert(DocumentEntity(title = "مدرک پیوست‌دار", category = "شخصی"))
+        val attachmentDao = database.documentAttachmentDao()
+        val attachmentId = attachmentDao.insert(
+            DocumentAttachmentEntity(
+                documentId = documentId,
+                displayName = "scan.pdf",
+                mimeType = "application/pdf",
+                sizeBytes = 128L,
+                storedFileName = "123e4567-e89b-12d3-a456-426614174000.pdf",
+                sha256 = "a".repeat(64)
+            )
+        )
+        val stored = attachmentDao.findById(attachmentId)
+        assertEquals(documentId, stored?.documentId)
+        assertEquals("scan.pdf", stored?.displayName)
+        assertEquals(1, attachmentDao.observeForDocument(documentId).first().size)
+    }
+
 }
