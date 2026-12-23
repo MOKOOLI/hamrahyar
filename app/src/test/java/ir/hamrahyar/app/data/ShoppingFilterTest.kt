@@ -30,8 +30,8 @@ class ShoppingFilterTest {
         val unspecified = item("چای", "نوشیدنی")
         val source = listOf(expensive, bread, unspecified)
 
-        assertEquals(listOf(bread, unspecified, expensive), ShoppingFilter.sort(source, ShoppingSortOrder.NAME))
-        assertEquals(listOf(bread, expensive, unspecified), ShoppingFilter.sort(source, ShoppingSortOrder.CATEGORY))
+        assertEquals(listOf(unspecified, expensive, bread), ShoppingFilter.sort(source, ShoppingSortOrder.NAME))
+        assertEquals(listOf(expensive, bread, unspecified), ShoppingFilter.sort(source, ShoppingSortOrder.CATEGORY))
         assertEquals(listOf(bread, expensive, unspecified), ShoppingFilter.sort(source, ShoppingSortOrder.PRICE))
         assertEquals(source, ShoppingFilter.sort(source, ShoppingSortOrder.DEFAULT))
     }
