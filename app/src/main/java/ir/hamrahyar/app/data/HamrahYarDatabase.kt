@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import java.io.File
 import java.util.UUID
 
-@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class], version = 9, exportSchema = false)
+@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class, ScheduledCommunicationEntity::class], version = 10, exportSchema = false)
 abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun expenseDao(): ExpenseDao
@@ -18,6 +18,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun obligationDao(): ObligationDao
     abstract fun obligationPaymentDao(): ObligationPaymentDao
     abstract fun lifeEntryDao(): LifeEntryDao
+    abstract fun scheduledCommunicationDao(): ScheduledCommunicationDao
 
     /** Records a payment atomically and settles the obligation at zero balance. */
     suspend fun recordPayment(
@@ -147,6 +148,29 @@ abstract class HamrahYarDatabase : RoomDatabase() {
         internal val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE life_entries ADD COLUMN reminderType TEXT NOT NULL DEFAULT 'general'")
+            }
+        }
+
+        internal val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS scheduled_communications (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        recipientName TEXT NOT NULL,
+                        destination TEXT NOT NULL,
+                        channel TEXT NOT NULL,
+                        subject TEXT NOT NULL,
+                        body TEXT NOT NULL,
+                        scheduledAtMillis INTEGER NOT NULL,
+                        timeZoneId TEXT NOT NULL,
+                        status TEXT NOT NULL,
+                        relatedLifeEntryId INTEGER,
+                        createdAtMillis INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_scheduled_communications_scheduledAtMillis ON scheduled_communications(scheduledAtMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_scheduled_communications_status_scheduledAtMillis ON scheduled_communications(status, scheduledAtMillis)")
             }
         }
 
