@@ -29,7 +29,7 @@ object MoneyMath {
             val paid = paidByObligation[obligation.id].orEmpty().fold(BigInteger.ZERO) { sum, payment ->
                 sum.add(BigInteger.valueOf(payment.amountToman))
             }
-            acc.add(BigInteger.valueOf(obligation.amountToman).subtract(paid))
+            acc.add(BigInteger.valueOf(obligation.amountToman).subtract(paid).max(BigInteger.ZERO))
         }
         return total.coerceToLong()
     }
