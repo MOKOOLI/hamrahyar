@@ -9,6 +9,7 @@ import android.widget.Toast
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -118,8 +119,15 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val database = HamrahYarDatabase.getInstance(applicationContext)
         lifecycleScope.launch(Dispatchers.IO) {
-            database.documentDao().getActiveWithExpiration().forEach { document ->
-                runCatching { DocumentExpirationScheduler.schedule(applicationContext, document) }
+            try {
+                database.documentDao().getActiveWithExpiration().forEach { document ->
+                    runCatching { DocumentExpirationScheduler.schedule(applicationContext, document) }
+                        .onFailure { error ->
+                            Log.w("DocumentReminders", "زمان‌بندی سند ${document.id} انجام نشد.", error)
+                        }
+                }
+            } catch (error: Exception) {
+                Log.w("DocumentReminders", "بازیابی یادآوری اسناد انجام نشد.", error)
             }
         }
         setContent {
