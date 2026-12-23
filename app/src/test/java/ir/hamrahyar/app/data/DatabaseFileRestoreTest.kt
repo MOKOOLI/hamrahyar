@@ -56,24 +56,52 @@ class DatabaseFileRestoreTest {
     }
 
     @Test
-    fun sidecarDeleteFailureAbortsAndLeavesDatabaseUntouched() {
+    @Test
+    fun sidecarMoveFailureRestoresEarlierSidecars() {
         withTempDirectory { directory ->
             val target = File(directory, "hamrahyar.db").apply { writeText("original") }
-            val wal = File(directory, "hamrahyar.db-wal").apply { writeText("wal") }
+            val wal = File(target.path + "-wal").apply { writeText("wal-data") }
+            val shm = File(target.path + "-shm").apply { writeText("shm-data") }
+            var moves = 0
 
             val failure = runCatching {
-                DatabaseFileRestore.removeSqliteSidecars(target) { false }
+                DatabaseFileRestore.removeSqliteSidecars(target) { source, destination ->
+                    moves++
+                    if (moves == 2) throw IOException("simulated sidecar move failure")
+                    Files.move(source.toPath(), destination.toPath())
+                }
             }.exceptionOrNull()
 
-            assertTrue(failure is IllegalArgumentException)
-            assertTrue(target.isFile)
-            assertTrue(wal.isFile)
+            assertTrue(failure is IOException)
             assertEquals("original", target.readText())
+            assertEquals("wal-data", wal.readText())
+            assertEquals("shm-data", shm.readText())
+            assertTrue(directory.listFiles().orEmpty().none { it.name.contains(".sidecars-") })
         }
     }
 
     @Test
-    fun sidecarCleanupRemovesExistingWalShmAndJournalFiles() {
+    fun sidecarMoveThatCompletesThenThrowsRestoresMovedFile() {
+        withTempDirectory { directory ->
+            val target = File(directory, "hamrahyar.db").apply { writeText("original") }
+            val wal = File(target.path + "-wal").apply { writeText("wal-data") }
+
+            val failure = runCatching {
+                DatabaseFileRestore.removeSqliteSidecars(target) { source, destination ->
+                    Files.move(source.toPath(), destination.toPath())
+                    throw IOException("simulated post-rename failure")
+                }
+            }.exceptionOrNull()
+
+            assertTrue(failure is IOException)
+            assertEquals("wal-data", wal.readText())
+            assertEquals("original", target.readText())
+            assertTrue(directory.listFiles().orEmpty().none { it.name.contains(".sidecars-") })
+        }
+    }
+
+    @Test
+    fun sidecarQuarantineRemovesWalShmAndJournalTogether() {
         withTempDirectory { directory ->
             val target = File(directory, "hamrahyar.db").apply { writeText("original") }
             val sidecars = listOf("-wal", "-shm", "-journal").map { suffix ->
@@ -83,6 +111,7 @@ class DatabaseFileRestoreTest {
             DatabaseFileRestore.removeSqliteSidecars(target)
 
             assertTrue(sidecars.none { it.exists() })
+            assertTrue(directory.listFiles().orEmpty().none { it.name.contains(".sidecars-") })
             assertTrue(target.isFile)
         }
     }
