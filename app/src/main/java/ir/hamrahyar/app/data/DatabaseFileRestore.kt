@@ -1,6 +1,8 @@
 package ir.hamrahyar.app.data
 
 import java.io.File
+import java.nio.file.Files
+import java.util.UUID
 
 /**
  * Small, filesystem-only restore primitives. Keeping the failure-sensitive operations
@@ -16,16 +18,60 @@ internal object DatabaseFileRestore {
         cause
     )
 
+    internal class SidecarRestoreFailedException(
+        val emergencyDirectory: File,
+        cause: Exception
+    ) : IllegalStateException(
+        "پاک‌سازی فایل‌های جانبی SQLite شکست خورد و بازگردانی آن‌ها نیز کامل نشد. " +
+            "نسخه اضطراری در مسیر ${emergencyDirectory.absolutePath} حفظ شده است.",
+        cause
+    )
+
+    /**
+     * Quarantines all SQLite sidecars before removing any of them from the active
+     * database path. If a move fails (including a move that completes and then throws),
+     * already moved sidecars are restored before the failure is propagated.
+     */
     internal fun removeSqliteSidecars(
         databaseFile: File,
-        deleteFile: (File) -> Boolean = { it.delete() }
+        moveFile: (File, File) -> Unit = { source, destination ->
+            Files.move(source.toPath(), destination.toPath())
+        },
+        deleteDirectory: (File) -> Boolean = { it.deleteRecursively() }
     ) {
-        listOf("-wal", "-shm", "-journal").forEach { suffix ->
-            val sidecar = File(databaseFile.path + suffix)
-            require(!sidecar.exists() || deleteFile(sidecar)) {
-                "پاک‌سازی فایل موقت پایگاه داده ناموفق بود؛ بازیابی متوقف شد و دیتابیس فعلی حفظ شد."
+        val existing = listOf("-wal", "-shm", "-journal")
+            .map { File(databaseFile.path + it) }
+            .filter { it.exists() }
+        if (existing.isEmpty()) return
+
+        val quarantine = File(
+            databaseFile.parentFile,
+            "${databaseFile.name}.sidecars-${UUID.randomUUID()}"
+        )
+        require(quarantine.mkdirs()) { "ساخت پوشه موقت فایل‌های جانبی SQLite ممکن نشد." }
+
+        try {
+            existing.forEach { sidecar ->
+                moveFile(sidecar, File(quarantine, sidecar.name))
             }
+        } catch (moveFailure: Exception) {
+            try {
+                quarantine.listFiles().orEmpty().forEach { saved ->
+                    val original = File(databaseFile.parentFile, saved.name)
+                    require(!original.exists()) { "مسیر فایل جانبی برای بازگردانی اشغال شده است." }
+                    moveFile(saved, original)
+                }
+                deleteDirectory(quarantine)
+            } catch (restoreFailure: Exception) {
+                throw SidecarRestoreFailedException(quarantine, moveFailure).also {
+                    it.addSuppressed(restoreFailure)
+                }
+            }
+            throw moveFailure
         }
+
+        // Failed quarantine cleanup leaves only recoverable private temp files.
+        deleteDirectory(quarantine)
     }
 
     /**
