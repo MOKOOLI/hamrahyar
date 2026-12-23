@@ -35,7 +35,10 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                     ReminderScheduler.schedule(appContext, task.id, task.title, dueAt)
                 }
                 database.scheduledCommunicationDao().getPendingScheduled().forEach { communication ->
-                    CommunicationScheduler.schedule(appContext, communication)
+                    runCatching { CommunicationScheduler.schedule(appContext, communication) }
+                        .onFailure { error ->
+                            Log.w(TAG, "Could not reschedule communication ${communication.id}", error)
+                        }
                 }
                 database.lifeEntryDao().getPendingReminders().forEach { entry ->
                     val dueAt = entry.dueAtMillis ?: return@forEach
