@@ -61,6 +61,8 @@ fun PersianDatePickerDialog(
     var displayedMonth by remember(seed) { mutableStateOf(seed.get(Calendar.MONTH)) }
     val monthCalendar = remember(displayedYear, displayedMonth) {
         persianCalendarAt(seed.timeInMillis).apply {
+            // Reset the day before changing month/year to avoid lenient-calendar rollover.
+            set(Calendar.DAY_OF_MONTH, 1)
             set(Calendar.YEAR, displayedYear)
             set(Calendar.MONTH, displayedMonth)
             set(Calendar.DAY_OF_MONTH, 1)
