@@ -14,7 +14,7 @@ object DocumentExpirationScheduler {
 
     fun schedule(context: Context, document: DocumentEntity) {
         val expiration = document.expirationAtMillis
-        if (document.isArchived || expiration == null) {
+        if (document.isArchived || expiration == null || document.expirationReminderNotifiedForMillis == expiration) {
             cancel(context, document.id)
             return
         }
