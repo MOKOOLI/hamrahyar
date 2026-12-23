@@ -31,7 +31,7 @@ class LifeEntryDaoTest {
     @Test
     fun entriesStaySeparatedByModuleAndCanBeCompleted() = runBlocking {
         database.lifeEntryDao().insert(
-            LifeEntryEntity(module = "خودرو", title = "بیمه", repeatIntervalDays = 365)
+            LifeEntryEntity(module = "خودرو", title = "بیمه", repeatIntervalDays = 365, reminderType = "vehicle")
         )
         database.lifeEntryDao().insert(
             LifeEntryEntity(module = "فهرست خرید", title = "شیر")
@@ -41,5 +41,6 @@ class LifeEntryDaoTest {
         val vehicleItem = database.lifeEntryDao().observeModule("خودرو").first().single()
         database.lifeEntryDao().update(vehicleItem.copy(isDone = true))
         assertEquals(true, database.lifeEntryDao().observeModule("خودرو").first().single().isDone)
+        assertEquals("vehicle", database.lifeEntryDao().observeModule("خودرو").first().single().reminderType)
     }
 }
