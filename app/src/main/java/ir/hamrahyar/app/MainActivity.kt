@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import ir.hamrahyar.app.calendar.PersianDateFormatter
 import ir.hamrahyar.app.data.DatabaseBackup
 import ir.hamrahyar.app.data.BudgetEntity
@@ -77,6 +78,7 @@ import ir.hamrahyar.app.data.TaskEntity
 import ir.hamrahyar.app.reminders.ReminderScheduler
 import ir.hamrahyar.app.reminders.ScheduledCommunicationsScreen
 import ir.hamrahyar.app.documents.DocumentHubScreen
+import ir.hamrahyar.app.documents.DocumentExpirationScheduler
 import ir.hamrahyar.app.reminders.ReminderType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -115,6 +117,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val database = HamrahYarDatabase.getInstance(applicationContext)
+        lifecycleScope.launch(Dispatchers.IO) {
+            database.documentDao().getActiveWithExpiration().forEach { document ->
+                runCatching { DocumentExpirationScheduler.schedule(applicationContext, document) }
+            }
+        }
         setContent {
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalLayoutDirection provides LayoutDirection.Rtl
