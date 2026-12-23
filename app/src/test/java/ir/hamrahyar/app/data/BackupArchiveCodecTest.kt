@@ -89,6 +89,38 @@ class BackupArchiveCodecTest {
     }
 
     @Test
+    fun readHeaderAccumulatesShortReadsUntilRequestedLength() {
+        val bytes = byteArrayOf(1, 2, 3, 4, 5, 6)
+        val input = object : ByteArrayInputStream(bytes) {
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+                super.read(buffer, offset, minOf(length, 2))
+        }
+        assertTrue(bytes.contentEquals(BackupArchiveCodec.readHeader(input, bytes.size)))
+    }
+
+    @Test
+    fun readHeaderMakesProgressAfterZeroLengthBulkRead() {
+        val bytes = byteArrayOf(7, 8, 9)
+        val input = object : ByteArrayInputStream(bytes) {
+            private var returnZero = true
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (returnZero) {
+                    returnZero = false
+                    return 0
+                }
+                return super.read(buffer, offset, length)
+            }
+        }
+        assertTrue(bytes.contentEquals(BackupArchiveCodec.readHeader(input, bytes.size)))
+    }
+
+    @Test
+    fun readHeaderReturnsAvailableBytesWhenStreamEndsEarly() {
+        val bytes = byteArrayOf(10, 11)
+        assertTrue(bytes.contentEquals(BackupArchiveCodec.readHeader(ByteArrayInputStream(bytes), 8)))
+    }
+
+    @Test
     fun boundedManifestReadMakesProgressAfterZeroLengthBulkRead() {
         val bytes = byteArrayOf(4, 5, 6)
         val input = object : java.io.ByteArrayInputStream(bytes) {

@@ -259,8 +259,10 @@ object DatabaseBackup {
     private fun isArchive(file: File): Boolean {
         val header = ByteArray(4)
         return FileInputStream(file).use { input ->
-            input.read(header) == header.size &&
-                header.contentEquals(byteArrayOf(0x50, 0x4B, 0x03, 0x04))
+            BackupArchiveCodec.readHeader(input, header.size).let { actual ->
+                actual.size == header.size &&
+                    actual.contentEquals(byteArrayOf(0x50, 0x4B, 0x03, 0x04))
+            }
         }
     }
 
@@ -329,9 +331,10 @@ object DatabaseBackup {
         }
         val header = ByteArray(16)
         FileInputStream(file).use { input ->
+            val actualHeader = BackupArchiveCodec.readHeader(input, header.size)
             require(
-                input.read(header) == header.size &&
-                    String(header, Charsets.US_ASCII).startsWith("SQLite format 3")
+                actualHeader.size == header.size &&
+                    String(actualHeader, Charsets.US_ASCII).startsWith("SQLite format 3")
             ) {
                 "فایل انتخاب‌شده نسخه پشتیبان معتبر همراه‌یار نیست."
             }
