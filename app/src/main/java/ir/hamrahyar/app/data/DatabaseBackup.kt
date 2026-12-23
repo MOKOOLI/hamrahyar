@@ -14,7 +14,7 @@ import java.util.UUID
 import kotlinx.coroutines.sync.withLock
 
 object DatabaseBackup {
-    private const val LATEST_DATABASE_VERSION = 17
+    private const val LATEST_DATABASE_VERSION = 18
 
     suspend fun export(
         context: Context,

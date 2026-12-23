@@ -21,6 +21,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
         val notificationId = intent.getIntExtra(ReminderWorker.KEY_NOTIFICATION_ID, 0)
         val soundPreset = ReminderAudioSettings.normalizeSound(intent.getStringExtra(ReminderWorker.KEY_SOUND_PRESET))
         val vibrationPattern = ReminderAudioSettings.normalizeVibration(intent.getStringExtra(ReminderWorker.KEY_VIBRATION_PATTERN))
+        val customSoundUri = intent.getStringExtra(ReminderWorker.KEY_CUSTOM_SOUND_URI)
 
         val input = Data.Builder()
             .putString(ReminderWorker.KEY_TITLE, title)
@@ -28,6 +29,7 @@ class ReminderActionReceiver : BroadcastReceiver() {
             .putInt(ReminderWorker.KEY_NOTIFICATION_ID, notificationId)
             .putString(ReminderWorker.KEY_SOUND_PRESET, soundPreset)
             .putString(ReminderWorker.KEY_VIBRATION_PATTERN, vibrationPattern)
+            .putString(ReminderWorker.KEY_CUSTOM_SOUND_URI, customSoundUri)
             .build()
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInputData(input)

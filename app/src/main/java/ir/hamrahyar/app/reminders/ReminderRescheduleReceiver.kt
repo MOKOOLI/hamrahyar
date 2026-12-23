@@ -36,7 +36,8 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                     ReminderScheduler.schedule(
                         appContext, task.id, task.title, dueAt,
                         soundPreset = task.reminderSound,
-                        vibrationPattern = task.reminderVibration
+                        vibrationPattern = task.reminderVibration,
+                        customSoundUri = task.customSoundUri
                     )
                 }
                 database.documentDao().getActiveWithExpiration().forEach { document ->
