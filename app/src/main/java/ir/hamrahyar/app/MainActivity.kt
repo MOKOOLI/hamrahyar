@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.res.Configuration
 import android.app.Activity
+import android.app.TimePickerDialog
 import android.widget.Toast
 import android.content.pm.PackageManager
 import android.os.Build
@@ -71,14 +72,35 @@ import ir.hamrahyar.app.data.ExpenseEntity
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import ir.hamrahyar.app.data.ObligationEntity
 import ir.hamrahyar.app.data.LifeEntryEntity
-import ir.hamrahyar.app.data.MoneyMath
 import ir.hamrahyar.app.data.TaskEntity
 import ir.hamrahyar.app.reminders.ReminderScheduler
+import ir.hamrahyar.app.reminders.ReminderType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import java.util.Locale
+
+private data class PendingReminder(
+    val id: Long,
+    val title: String,
+    val dueAtMillis: Long,
+    val message: String,
+    val repeatIntervalDays: Int? = null
+)
+
+private fun enqueueReminder(context: Context, reminder: PendingReminder) {
+    if (reminder.repeatIntervalDays != null) {
+        ReminderScheduler.scheduleRecurring(
+            context, reminder.id, reminder.title, reminder.dueAtMillis,
+            reminder.repeatIntervalDays, reminder.message
+        )
+    } else {
+        ReminderScheduler.schedule(
+            context, reminder.id, reminder.title, reminder.dueAtMillis, reminder.message
+        )
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
@@ -113,7 +135,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     var selectedCategory by remember { mutableStateOf("شخصی") }
     var selectedPriority by remember { mutableStateOf(2) }
     var dueAtMillis by remember { mutableStateOf<Long?>(null) }
-    var pendingReminder by remember { mutableStateOf<Triple<Long, String, Long>?>(null) }
+    var pendingReminder by remember { mutableStateOf<PendingReminder?>(null) }
     var reminderPermissionDenied by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(0) }
 
@@ -122,21 +144,26 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     ) { granted ->
         val pending = pendingReminder
         reminderPermissionDenied = !granted
-        if (granted && pending != null) {
-            ReminderScheduler.schedule(context, pending.first, pending.second, pending.third)
-        }
+        if (granted && pending != null) enqueueReminder(context, pending)
         pendingReminder = null
     }
 
-    fun scheduleReminder(taskId: Long, title: String, due: Long) {
+    fun scheduleReminder(
+        taskId: Long,
+        title: String,
+        due: Long,
+        message: String = "زمان انجام این کار رسیده است.",
+        repeatIntervalDays: Int? = null
+    ) {
+        val reminder = PendingReminder(taskId, title, due, message, repeatIntervalDays)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
         ) {
-            pendingReminder = Triple(taskId, title, due)
+            pendingReminder = reminder
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            ReminderScheduler.schedule(context, taskId, title, due)
+            enqueueReminder(context, reminder)
         }
     }
 
@@ -189,7 +216,13 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 if (selectedTab == 2) {
                     FinanceScreen(database, Modifier.weight(1f))
                 } else if (selectedTab == 3) {
-                    LifeHubScreen(database, Modifier.weight(1f))
+                    LifeHubScreen(
+                        database,
+                        Modifier.weight(1f),
+                        onScheduleReminder = { id, title, due, message, interval ->
+                            scheduleReminder(id, title, due, message, interval)
+                        }
+                    )
                 } else if (selectedTab == 1) {
                     CalendarScreen(tasks, Modifier.weight(1f))
                 } else {
@@ -413,7 +446,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     var budgetCategory by remember { mutableStateOf("خوراک") }
     var budgetAmount by remember { mutableStateOf("") }
     var typeMenuExpanded by remember { mutableStateOf(false) }
-    val balance = MoneyMath.subtract(income, expenses)
+    val balance = income - expenses
 
     Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("مدیریت مالی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -741,7 +774,11 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
 private const val LIFE_REMINDER_BASE = 1_000_000_000L
 
 @Composable
-private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier) {
+private fun LifeHubScreen(
+    database: HamrahYarDatabase,
+    modifier: Modifier = Modifier,
+    onScheduleReminder: (Long, String, Long, String, Int?) -> Unit
+) {
     val modules = listOf("اسناد و مدارک", "فهرست خرید", "خانه و خانواده", "خودرو",
         "سلامت و یادآوری", "کار و تحصیل", "سفر و برنامه‌ریزی", "قبض‌ها و پرداخت‌های دوره‌ای")
     var selectedModule by remember { mutableStateOf(modules.first()) }
@@ -757,6 +794,8 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     var showDatePicker by remember { mutableStateOf(false) }
     var repeatIntervalDays by remember { mutableStateOf<Int?>(null) }
     var repeatMenuExpanded by remember { mutableStateOf(false) }
+    var reminderType by remember { mutableStateOf(ReminderType.GENERAL) }
+    var reminderTypeMenuExpanded by remember { mutableStateOf(false) }
     val exportBackup = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
@@ -812,17 +851,26 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(entry.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 Checkbox(checked = entry.isDone, onCheckedChange = { checked ->
-                                    scope.launch(Dispatchers.IO) {
-                                        database.lifeEntryDao().update(entry.copy(isDone = checked))
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            database.lifeEntryDao().update(entry.copy(isDone = checked))
+                                        }
                                         val reminderId = LIFE_REMINDER_BASE + entry.id
-                                        if (checked) ReminderScheduler.cancel(context, reminderId)
-                                        else entry.dueAtMillis?.let { due ->
-                                            if (entry.repeatIntervalDays != null) ReminderScheduler.scheduleRecurring(context, reminderId, entry.title, due, entry.repeatIntervalDays)
-                                            else ReminderScheduler.schedule(context, reminderId, entry.title, due)
+                                        if (checked) {
+                                            ReminderScheduler.cancel(context, reminderId)
+                                        } else {
+                                            entry.dueAtMillis?.let { due ->
+                                                onScheduleReminder(
+                                                    reminderId, entry.title, due,
+                                                    ReminderType.fromKey(entry.reminderType).notificationMessage,
+                                                    entry.repeatIntervalDays
+                                                )
+                                            }
                                         }
                                     }
                                 })
                             }
+                            Text(ReminderType.fromKey(entry.reminderType).label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             if (entry.details.isNotBlank()) Text(entry.details, style = MaterialTheme.typography.bodySmall)
                             entry.amountToman?.let { Text(it.toPersianDigits().formatThousands() + " تومان") }
                             entry.dueAtMillis?.let { Text("سررسید: " + PersianDateFormatter.format(it),
@@ -863,41 +911,77 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("عنوان") }, singleLine = true)
                     OutlinedTextField(value = details, onValueChange = { details = it },
                         label = { Text("توضیحات، نشانی یا جزئیات") }, minLines = 2)
+                    OutlinedButton(onClick = { reminderTypeMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("نوع یادآوری: ${reminderType.label}")
+                    }
+                    DropdownMenu(expanded = reminderTypeMenuExpanded, onDismissRequest = { reminderTypeMenuExpanded = false }) {
+                        ReminderType.all.forEach { option ->
+                            DropdownMenuItem(text = { Text(option.label) }, onClick = {
+                                reminderType = option
+                                reminderTypeMenuExpanded = false
+                            })
+                        }
+                    }
                     OutlinedTextField(value = amount, onValueChange = {
                         amount = it.normalizeDigits().filter { ch -> ch in '0'..'9' }
                     }, label = { Text("مبلغ به تومان (اختیاری)") }, singleLine = true)
                     OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(dueAt?.let { "سررسید: " + PersianDateFormatter.format(it) } ?: "تعیین تاریخ اختیاری")
+                        Text(dueAt?.let { "تاریخ: " + PersianDateFormatter.format(it) } ?: "تعیین تاریخ اختیاری")
                     }
-                    if (selectedModule == "قبض‌ها و پرداخت‌های دوره‌ای") {
-                        OutlinedButton(enabled = dueAt != null, onClick = { repeatMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text("تکرار: " + when (repeatIntervalDays) { 30 -> "ماهانه (۳۰ روز)" ; 365 -> "سالانه (۳۶۵ روز)" ; else -> "بدون تکرار" })
-                        }
-                        DropdownMenu(expanded = repeatMenuExpanded, onDismissRequest = { repeatMenuExpanded = false }) {
-                            listOf(null to "بدون تکرار", 30 to "ماهانه (۳۰ روز)", 365 to "سالانه (۳۶۵ روز)").forEach { (days, label) ->
+                    OutlinedButton(enabled = dueAt != null, onClick = {
+                        val base = dueAt ?: System.currentTimeMillis()
+                        val calendar = java.util.Calendar.getInstance().apply { timeInMillis = base }
+                        TimePickerDialog(context, { _, hour, minute ->
+                            val updated = java.util.Calendar.getInstance().apply {
+                                timeInMillis = base
+                                set(java.util.Calendar.HOUR_OF_DAY, hour)
+                                set(java.util.Calendar.MINUTE, minute)
+                                set(java.util.Calendar.SECOND, 0)
+                                set(java.util.Calendar.MILLISECOND, 0)
+                            }
+                            dueAt = updated.timeInMillis
+                        }, calendar.get(java.util.Calendar.HOUR_OF_DAY),
+                            calendar.get(java.util.Calendar.MINUTE), true).show()
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(dueAt?.let { "ساعت یادآوری: " + formatPersianTime(it) } ?: "ابتدا تاریخ را انتخاب کن")
+                    }
+                    OutlinedButton(enabled = dueAt != null, onClick = { repeatMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("تکرار یادآوری: " + when (repeatIntervalDays) {
+                            1 -> "روزانه"; 7 -> "هفتگی"; 30 -> "ماهانه شمسی"
+                            365 -> "سالانه شمسی"; else -> "بدون تکرار"
+                        })
+                    }
+                    DropdownMenu(expanded = repeatMenuExpanded, onDismissRequest = { repeatMenuExpanded = false }) {
+                        listOf(null to "بدون تکرار", 1 to "روزانه", 7 to "هفتگی",
+                            30 to "ماهانه شمسی", 365 to "سالانه شمسی")
+                            .forEach { (days, label) ->
                                 DropdownMenuItem(text = { Text(label) }, onClick = {
                                     repeatIntervalDays = days
                                     repeatMenuExpanded = false
                                 })
                             }
-                        }
                     }
                 }
             },
             confirmButton = {
                 Button(enabled = title.isNotBlank() && (repeatIntervalDays == null || dueAt != null), onClick = {
+                    val selectedReminderType = reminderType
                     val entry = LifeEntryEntity(module = selectedModule, title = title.trim(),
                         details = details.trim(), amountToman = amount.toLongOrNull(), dueAtMillis = dueAt,
-                        repeatIntervalDays = if (selectedModule == "قبض‌ها و پرداخت‌های دوره‌ای") repeatIntervalDays else null)
-                    scope.launch(Dispatchers.IO) {
-                        val id = database.lifeEntryDao().insert(entry)
-                        dueAt?.let { due ->
-                            val reminderId = LIFE_REMINDER_BASE + id
-                            if (entry.repeatIntervalDays != null) ReminderScheduler.scheduleRecurring(context, reminderId, entry.title, due, entry.repeatIntervalDays)
-                            else ReminderScheduler.schedule(context, reminderId, entry.title, due)
+                        repeatIntervalDays = repeatIntervalDays,
+                        reminderType = selectedReminderType.key)
+                    scope.launch {
+                        val id = withContext(Dispatchers.IO) {
+                            database.lifeEntryDao().insert(entry)
+                        }
+                        entry.dueAtMillis?.let { due ->
+                            onScheduleReminder(
+                                LIFE_REMINDER_BASE + id, entry.title, due,
+                                selectedReminderType.notificationMessage, entry.repeatIntervalDays
+                            )
                         }
                     }
-                    title = ""; details = ""; amount = ""; dueAt = null; repeatIntervalDays = null; showForm = false
+                    title = ""; details = ""; amount = ""; dueAt = null; repeatIntervalDays = null; reminderType = ReminderType.GENERAL; showForm = false
                 }) { Text("ذخیره") }
             },
             dismissButton = { TextButton(onClick = { showForm = false }) { Text("انصراف") } })
@@ -906,7 +990,7 @@ private fun LifeHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
         PersianDatePickerDialog(
             initialMillis = dueAt,
             onDismiss = { showDatePicker = false },
-            onDateSelected = { selected -> dueAt = selected; showDatePicker = false }
+            onDateSelected = { selected -> dueAt = mergeDateAndTime(selected, dueAt); showDatePicker = false }
         )
     }
 }
@@ -928,7 +1012,7 @@ private fun BudgetProgressCard(budget: BudgetEntity, database: HamrahYarDatabase
                 Text("${percentage.toLong().toPersianDigits()}٪",
                     style = MaterialTheme.typography.labelMedium)
             }
-            LinearProgressIndicator(progress = ratio, modifier = Modifier.fillMaxWidth())
+            LinearProgressIndicator(progress = { ratio }, modifier = Modifier.fillMaxWidth())
             Text(
                 "${spent.toPersianDigits().formatThousands()} از ${budget.monthlyLimitToman.toPersianDigits().formatThousands()} تومان",
                 style = MaterialTheme.typography.bodySmall,
@@ -1056,3 +1140,18 @@ private fun TaskRow(task: TaskEntity, onEdit: () -> Unit, onToggle: () -> Unit, 
         }
     }
 }
+
+private fun mergeDateAndTime(selectedDateMillis: Long, previousMillis: Long?): Long {
+    val selected = java.util.Calendar.getInstance().apply { timeInMillis = selectedDateMillis }
+    if (previousMillis != null) {
+        val previous = java.util.Calendar.getInstance().apply { timeInMillis = previousMillis }
+        selected.set(java.util.Calendar.HOUR_OF_DAY, previous.get(java.util.Calendar.HOUR_OF_DAY))
+        selected.set(java.util.Calendar.MINUTE, previous.get(java.util.Calendar.MINUTE))
+    }
+    selected.set(java.util.Calendar.SECOND, 0)
+    selected.set(java.util.Calendar.MILLISECOND, 0)
+    return selected.timeInMillis
+}
+
+private fun formatPersianTime(millis: Long): String =
+    java.text.SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(millis)).toPersianDigits()
