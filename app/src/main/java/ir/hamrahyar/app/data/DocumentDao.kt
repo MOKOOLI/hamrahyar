@@ -14,6 +14,9 @@ interface DocumentDao {
     @Query("SELECT * FROM documents WHERE id = :id LIMIT 1")
     suspend fun findById(id: Long): DocumentEntity?
 
+    @Query("SELECT * FROM documents WHERE isArchived = 0 AND expirationAtMillis IS NOT NULL ORDER BY expirationAtMillis ASC")
+    suspend fun getActiveWithExpiration(): List<DocumentEntity>
+
     @Query("SELECT * FROM documents WHERE isArchived = 0 AND (title LIKE '%' || :query || '%' OR category LIKE '%' || :query || '%' OR issuer LIKE '%' || :query || '%' OR documentNumber LIKE '%' || :query || '%') ORDER BY updatedAtMillis DESC")
     fun search(query: String): Flow<List<DocumentEntity>>
 
