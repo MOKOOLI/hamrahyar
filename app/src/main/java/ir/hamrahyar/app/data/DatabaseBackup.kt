@@ -21,16 +21,20 @@ object DatabaseBackup {
         database: HamrahYarDatabase,
         destination: Uri,
         password: CharArray? = null
-    ) =
-        DocumentAttachmentStore.storageMutex.withLock {
-        val sqlite = database.openHelper.writableDatabase
-        checkpoint(database, "پایگاه داده در حال استفاده است؛ کمی بعد دوباره پشتیبان‌گیری کن.")
-        val archive = File(context.cacheDir, "hamrahyar-export-${UUID.randomUUID()}.hybackup")
-        val encryptedArchive = File(context.cacheDir, "hamrahyar-export-${UUID.randomUUID()}.hyenc")
+    ) = DocumentAttachmentStore.storageMutex.withLock {
+        var destinationWriteStarted = false
+        var archive: File? = null
+        var encryptedArchive: File? = null
         try {
-            // Hold a write transaction while the database file and attachment manifest are
-            // copied. This prevents a concurrent Room writer from changing the DB snapshot
-            // after the WAL checkpoint but before the archive is complete.
+            val sqlite = database.openHelper.writableDatabase
+            checkpoint(database, "پایگاه داده در حال استفاده است؛ کمی بعد دوباره پشتیبان‌گیری کن.")
+            val archiveFile = File(context.cacheDir, "hamrahyar-export-${UUID.randomUUID()}.hybackup")
+            val encryptedFile = File(context.cacheDir, "hamrahyar-export-${UUID.randomUUID()}.hyenc")
+            archive = archiveFile
+            encryptedArchive = encryptedFile
+
+            // Hold a write transaction while the database and attachment manifest are copied.
+            // This prevents a concurrent Room writer from changing the snapshot mid-export.
             sqlite.beginTransaction()
             try {
                 val source = context.getDatabasePath("hamrahyar.db")
@@ -54,12 +58,16 @@ object DatabaseBackup {
                     databaseFile = source,
                     attachmentDirectory = File(context.filesDir, DocumentAttachmentStore.ATTACHMENT_DIRECTORY),
                     attachments = records,
-                    destination = archive
+                    destination = archiveFile
                 )
                 val destinationArchive = if (password != null) {
-                    BackupEncryption.encryptFile(archive, encryptedArchive, password)
-                    encryptedArchive
-                } else archive
+                    BackupEncryption.encryptFile(archiveFile, encryptedFile, password)
+                    encryptedFile
+                } else archiveFile
+
+                // CreateDocument has already created a new destination. From this point,
+                // writeArchiveToDestination owns cleanup for any partial output failure.
+                destinationWriteStarted = true
                 writeArchiveToDestination(
                     archive = destinationArchive,
                     openOutput = { context.contentResolver.openOutputStream(destination, "wt") },
@@ -73,9 +81,28 @@ object DatabaseBackup {
             } finally {
                 sqlite.endTransaction()
             }
+        } catch (failure: Throwable) {
+            // Also remove the newly-created SAF document when checkpointing, archive
+            // construction, or encryption fails before the output writer takes ownership.
+            if (!destinationWriteStarted) {
+                try {
+                    if (!android.provider.DocumentsContract.deleteDocument(
+                            context.contentResolver,
+                            destination
+                        )
+                    ) {
+                        failure.addSuppressed(
+                            IllegalStateException("حذف فایل خالی پشتیبان از محل انتخاب‌شده ممکن نشد.")
+                        )
+                    }
+                } catch (cleanupFailure: Throwable) {
+                    failure.addSuppressed(cleanupFailure)
+                }
+            }
+            throw failure
         } finally {
-            archive.delete()
-            encryptedArchive.delete()
+            archive?.delete()
+            encryptedArchive?.delete()
         }
     }
 
