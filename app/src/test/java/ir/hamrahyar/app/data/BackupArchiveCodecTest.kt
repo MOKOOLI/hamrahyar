@@ -76,6 +76,22 @@ class BackupArchiveCodecTest {
     }
 
     @Test
+    fun rejectsMalformedUuidAttachmentNameInManifest() = withTempDirectory { root ->
+        val databaseBytes = "database-fixture".toByteArray()
+        val attachmentBytes = "%PDF-1.7".toByteArray()
+        val malformedName = "------------------------------------.pdf"
+        val manifest = manifest(databaseBytes, malformedName, attachmentBytes, "application/pdf")
+        val archive = File(root, "malformed-uuid.zip")
+        writeZip(archive, manifest, databaseBytes, malformedName to attachmentBytes)
+        val staging = File(root, "staging")
+
+        val result = runCatching { BackupArchiveCodec.extract(archive, staging) }
+
+        assertTrue(result.isFailure)
+        assertFalse(staging.exists())
+    }
+
+    @Test
     fun rejectsAttachmentWithValidChecksumButInvalidMimeSignature() = withTempDirectory { root ->
         val databaseBytes = "database-fixture".toByteArray()
         val invalidPdfBytes = "not-a-pdf-payload".toByteArray()
