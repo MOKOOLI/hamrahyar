@@ -78,42 +78,46 @@ object DatabaseBackup {
 
             // Never replace the main database while an old SQLite sidecar remains.
             // A failed delete must abort before the staged file can become live.
-            listOf("-wal", "-shm", "-journal").forEach { suffix ->
-                val sidecar = File(target.path + suffix)
-                require(!sidecar.exists() || sidecar.delete()) {
-                    "پاک‌سازی فایل موقت پایگاه داده ناموفق بود؛ بازیابی متوقف شد و دیتابیس فعلی حفظ شد."
-                }
-            }
+            DatabaseFileRestore.removeSqliteSidecars(target)
             try {
-                try {
-                    Files.move(
-                        staged.toPath(),
-                        target.toPath(),
-                        StandardCopyOption.REPLACE_EXISTING,
-                        StandardCopyOption.ATOMIC_MOVE
-                    )
-                } catch (_: AtomicMoveNotSupportedException) {
-                    Files.move(staged.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                }
+                DatabaseFileRestore.replace(
+                    staged = staged,
+                    target = target,
+                    rollback = rollback,
+                    replaceFile = { source, destination ->
+                        try {
+                            Files.move(
+                                source.toPath(),
+                                destination.toPath(),
+                                StandardCopyOption.REPLACE_EXISTING,
+                                StandardCopyOption.ATOMIC_MOVE
+                            )
+                        } catch (_: AtomicMoveNotSupportedException) {
+                            Files.move(
+                                source.toPath(),
+                                destination.toPath(),
+                                StandardCopyOption.REPLACE_EXISTING
+                            )
+                        }
+                    },
+                    restoreFile = { source, destination ->
+                        Files.copy(
+                            source.toPath(),
+                            destination.toPath(),
+                            StandardCopyOption.REPLACE_EXISTING
+                        )
+                        FileOutputStream(destination, true).use { it.fd.sync() }
+                    }
+                )
                 HamrahYarDatabase.clearInstance()
-            } catch (replaceFailure: Exception) {
-                // Restore the pre-restore database if replacement failed.
-                try {
-                    Files.copy(
-                        rollback.toPath(),
-                        target.toPath(),
-                        StandardCopyOption.REPLACE_EXISTING
-                    )
-                    FileOutputStream(target, true).use { it.fd.sync() }
-                } catch (rollbackFailure: Exception) {
-                    preserveRollback = true
-                    throw IllegalStateException(
-                        "جایگزینی پشتیبان و بازگردانی دیتابیس قبلی هر دو شکست خوردند. " +
-                            "نسخه اضطراری در مسیر ${rollback.absolutePath} حفظ شده است.",
-                        replaceFailure
-                    ).also { it.addSuppressed(rollbackFailure) }
+            } catch (rollbackFailure: DatabaseFileRestore.RollbackFailedException) {
+                preserveRollback = true
+                throw IllegalStateException(
+                    rollbackFailure.message,
+                    rollbackFailure.cause
+                ).also { error ->
+                    rollbackFailure.suppressed.forEach(error::addSuppressed)
                 }
-                throw replaceFailure
             }
         } finally {
             if (databaseClosed) HamrahYarDatabase.clearInstance()
