@@ -68,15 +68,15 @@ class DatabaseBackupTest {
     }
 
     @Test
-    fun rejectsBackupWithFutureDatabaseVersionTen() {
+    fun rejectsBackupWithFutureDatabaseVersionEleven() {
         val file = File(context.cacheDir, "backup-future-${UUID.randomUUID()}.db")
         val db = SQLiteDatabase.openOrCreateDatabase(file, null)
-        db.version = 10
+        db.version = 11
         db.close()
 
         try {
             val result = runCatching { DatabaseBackup.validateBackup(context, file) }
-            assertTrue("نسخه دیتابیس ۱۰ که هنوز پشتیبانی نمی‌شود نباید پذیرفته شود", result.isFailure)
+            assertTrue("نسخه دیتابیس ۱۱ که هنوز پشتیبانی نمی‌شود نباید پذیرفته شود", result.isFailure)
         } finally {
             file.delete()
         }
