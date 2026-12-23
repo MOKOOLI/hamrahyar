@@ -69,25 +69,33 @@ internal object BackupArchiveCodec {
         }
         require(manifestBytes.size <= MAX_MANIFEST_BYTES) { "فهرست پشتیبان بیش از حد بزرگ است." }
 
+        require(!destination.exists()) { "فایل مقصد پشتیبان از قبل وجود دارد." }
         destination.parentFile?.mkdirs()
-        ZipOutputStream(FileOutputStream(destination).buffered()).use { zip ->
-            zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
-            zip.write(manifestBytes)
-            zip.closeEntry()
-            addFile(zip, databaseFile, DATABASE_ENTRY)
-            attachments.forEach { record ->
-                val file = safeChild(attachmentDirectory, record.storedFileName)
-                require(file.isFile && file.length() == record.sizeBytes) {
-                    "پیوست " + record.storedFileName + " پیدا نشد یا اندازه آن تغییر کرده است."
+        try {
+            ZipOutputStream(FileOutputStream(destination).buffered()).use { zip ->
+                zip.putNextEntry(ZipEntry(MANIFEST_ENTRY))
+                zip.write(manifestBytes)
+                zip.closeEntry()
+                addFile(zip, databaseFile, DATABASE_ENTRY)
+                attachments.forEach { record ->
+                    val file = safeChild(attachmentDirectory, record.storedFileName)
+                    require(file.isFile && file.length() == record.sizeBytes) {
+                        "پیوست " + record.storedFileName + " پیدا نشد یا اندازه آن تغییر کرده است."
+                    }
+                    require(sha256(file).equals(record.sha256, ignoreCase = true)) {
+                        "صحت پیوست " + record.storedFileName + " تأیید نشد."
+                    }
+                    require(hasExpectedSignature(file, record.mimeType)) {
+                        "ساختار محتوای پیوست " + record.storedFileName + " با نوع فایل سازگار نیست."
+                    }
+                    addFile(zip, file, ATTACHMENT_PREFIX + record.storedFileName)
                 }
-                require(sha256(file).equals(record.sha256, ignoreCase = true)) {
-                    "صحت پیوست " + record.storedFileName + " تأیید نشد."
-                }
-                require(hasExpectedSignature(file, record.mimeType)) {
-                    "ساختار محتوای پیوست " + record.storedFileName + " با نوع فایل سازگار نیست."
-                }
-                addFile(zip, file, ATTACHMENT_PREFIX + record.storedFileName)
             }
+        } catch (failure: Throwable) {
+            if (destination.exists() && !destination.delete()) {
+                failure.addSuppressed(IllegalStateException("پاک‌سازی فایل پشتیبان ناقص ناموفق بود."))
+            }
+            throw failure
         }
     }
 
