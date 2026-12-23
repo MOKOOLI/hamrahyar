@@ -23,6 +23,26 @@ abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun documentAttachmentDao(): DocumentAttachmentDao
     abstract fun shoppingDao(): ShoppingDao
 
+    /** Creates at most one finance expense for the purchased items in a shopping list. */
+    suspend fun recordShoppingExpense(listId: Long): Boolean = withTransaction {
+        val list = shoppingDao().findList(listId) ?: return@withTransaction false
+        if (list.financialExpenseId != null) return@withTransaction false
+        val purchased = shoppingDao().getItems(listId).filter { it.isPurchased }
+        val total = ShoppingMath.total(purchased)
+        if (total <= 0L) return@withTransaction false
+        val expenseId = expenseDao().insert(
+            ExpenseEntity(
+                title = "خرید: " + list.name,
+                amountToman = total,
+                category = "خرید",
+                transactionType = "هزینه"
+            )
+        )
+        shoppingDao().updateList(
+            list.copy(financialExpenseId = expenseId, updatedAtMillis = System.currentTimeMillis())
+        )
+        true
+    }
     /** Records a payment atomically and settles the obligation at zero balance. */
     suspend fun recordPayment(
         obligationId: Long,
