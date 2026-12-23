@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ir.hamrahyar.app.calendar.PersianDateFormatter
@@ -41,6 +45,7 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
     val dao = database.vehicleDao()
     val vehicles by dao.observeActiveVehicles().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    val dialogFormMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.58f).dp
     var selectedId by remember { mutableStateOf<Long?>(null) }
     var showVehicleForm by remember { mutableStateOf(false) }
     var showOdometerForm by remember { mutableStateOf(false) }
@@ -73,14 +78,14 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
             Text("مدیریت خودرو", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { showVehicleForm = true }) { Text("افزودن خودرو") }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { showVehicleForm = true }, modifier = Modifier.weight(1f)) { Text("خودرو") }
             OutlinedButton(enabled = selected != null, onClick = {
                 readingKm = selected?.currentOdometerKm?.toString() ?: ""
                 readingNote = ""
                 showOdometerForm = true
-            }) { Text("ثبت کیلومتر") }
-            OutlinedButton(enabled = selected != null, onClick = { showMaintenanceForm = true }) { Text("ثبت سرویس") }
+            }, modifier = Modifier.weight(1f)) { Text("کیلومتر") }
+            OutlinedButton(enabled = selected != null, onClick = { showMaintenanceForm = true }, modifier = Modifier.weight(1f)) { Text("سرویس") }
         }
         if (vehicles.isEmpty()) {
             Card(shape = RoundedCornerShape(16.dp)) {
@@ -141,11 +146,11 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
         AlertDialog(onDismissRequest = { showVehicleForm = false },
             title = { Text("افزودن خودرو") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(modifier = Modifier.heightIn(max = dialogFormMaxHeight).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedTextField(vehicleName, { vehicleName = it }, label = { Text("نام نمایشی خودرو") }, singleLine = true)
                     OutlinedTextField(make, { make = it }, label = { Text("سازنده") }, singleLine = true)
                     OutlinedTextField(model, { model = it }, label = { Text("مدل") }, singleLine = true)
-                    OutlinedTextField(year, { year = it.filter(Char::isDigit) }, label = { Text("سال ساخت") }, singleLine = true)
+                    OutlinedTextField(year, { year = it.normalizeDigits().filter(Char::isDigit) }, label = { Text("سال ساخت") }, singleLine = true)
                     OutlinedTextField(plate, { plate = it }, label = { Text("شماره پلاک") }, singleLine = true)
                     OutlinedTextField(initialKm, { initialKm = it.normalizeDigits().filter(Char::isDigit) }, label = { Text("کارکرد فعلی (کیلومتر)") }, singleLine = true)
                 }
@@ -172,7 +177,7 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
         AlertDialog(onDismissRequest = { showOdometerForm = false },
             title = { Text("ثبت کیلومتر جدید") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.heightIn(max = dialogFormMaxHeight).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(readingKm, { readingKm = it.normalizeDigits().filter(Char::isDigit) },
                         label = { Text("کیلومتر فعلی") }, singleLine = true)
                     OutlinedTextField(readingNote, { readingNote = it }, label = { Text("یادداشت (اختیاری)") })
@@ -194,7 +199,7 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
         AlertDialog(onDismissRequest = { showMaintenanceForm = false },
             title = { Text("ثبت سرویس یا تعمیر") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(modifier = Modifier.heightIn(max = dialogFormMaxHeight).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     OutlinedTextField(serviceTitle, { serviceTitle = it }, label = { Text("عنوان سرویس یا تعمیر") }, singleLine = true)
                     OutlinedTextField(serviceCategory, { serviceCategory = it }, label = { Text("دسته‌بندی") }, singleLine = true)
                     OutlinedTextField(serviceAmount, { serviceAmount = it.normalizeDigits().filter(Char::isDigit) },
