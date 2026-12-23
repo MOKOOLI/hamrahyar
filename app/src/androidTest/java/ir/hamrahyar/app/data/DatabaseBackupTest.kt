@@ -86,6 +86,14 @@ class DatabaseBackupTest {
             DatabaseBackup.validateBackup(context, backup)
             DatabaseBackup.validateArchiveAttachmentMetadata(backup, listOf(attachment))
 
+            val rawRestoreRejected = runCatching {
+                DatabaseBackup.rejectRawBackupWithMissingAttachments(backup)
+            }
+            assertTrue(
+                "بازیابی SQLite خام دارای metadata پیوست باید رد شود چون فایل ضمیمه داخل آن نیست",
+                rawRestoreRejected.isFailure
+            )
+
             val mismatch = attachment.copy(sizeBytes = attachment.sizeBytes + 1)
             val rejected = runCatching {
                 DatabaseBackup.validateArchiveAttachmentMetadata(backup, listOf(mismatch))
