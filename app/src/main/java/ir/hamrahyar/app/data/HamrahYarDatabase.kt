@@ -237,10 +237,14 @@ abstract class HamrahYarDatabase : RoomDatabase() {
                         name TEXT NOT NULL,
                         isTemplate INTEGER NOT NULL,
                         isArchived INTEGER NOT NULL,
+                        financialExpenseId INTEGER,
                         createdAtMillis INTEGER NOT NULL,
-                        updatedAtMillis INTEGER NOT NULL
+                        updatedAtMillis INTEGER NOT NULL,
+                        FOREIGN KEY(financialExpenseId) REFERENCES expenses(id)
+                            ON UPDATE NO ACTION ON DELETE SET NULL
                     )
                 """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_shopping_lists_financialExpenseId ON shopping_lists(financialExpenseId)")
                 db.execSQL("""
                     CREATE TABLE IF NOT EXISTS shopping_items (
                         id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
