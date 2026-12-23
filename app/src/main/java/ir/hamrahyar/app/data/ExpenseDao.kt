@@ -22,8 +22,11 @@ interface ExpenseDao {
 
     fun observeTotalIncomeToman(): Flow<Long> = observeIncomeAmounts().map(MoneyMath::sum)
 
-    @Query("SELECT COALESCE(SUM(amountToman), 0) FROM expenses WHERE transactionType = 'هزینه' AND category = :category AND spentAtMillis >= :fromMillis AND spentAtMillis < :untilMillis")
-    fun observeCategoryExpensesBetween(category: String, fromMillis: Long, untilMillis: Long): Flow<Long>
+    @Query("SELECT amountToman FROM expenses WHERE transactionType = 'هزینه' AND category = :category AND spentAtMillis >= :fromMillis AND spentAtMillis < :untilMillis")
+    fun observeCategoryExpenseAmountsBetween(category: String, fromMillis: Long, untilMillis: Long): Flow<List<Long>>
+
+    fun observeCategoryExpensesBetween(category: String, fromMillis: Long, untilMillis: Long): Flow<Long> =
+        observeCategoryExpenseAmountsBetween(category, fromMillis, untilMillis).map(MoneyMath::sum)
 
     @Insert
     suspend fun insert(expense: ExpenseEntity)
