@@ -1412,6 +1412,16 @@ private fun LifeHubScreen(
                     OutlinedButton(onClick = { lifeAudioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
                         Text(selectedCustomSoundUri?.let { "فایل صوتی انتخاب‌شده" } ?: "انتخاب فایل صوتی از گوشی")
                     }
+                    OutlinedButton(onClick = {
+                        ReminderAudioSettings.preview(context, selectedReminderSound, selectedCustomSoundUri)
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text("پیش‌شنیدن صدای یادآور")
+                    }
+                    OutlinedButton(onClick = {
+                        ReminderAudioSettings.previewVibration(context, selectedReminderVibration)
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text("پیش‌نمایش لرزش")
+                    }
                     OutlinedButton(onClick = { reminderVibrationMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("لرزش: ${ReminderAudioSettings.vibrationLabel(selectedReminderVibration)}")
                     }
