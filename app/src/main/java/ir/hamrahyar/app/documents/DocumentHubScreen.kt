@@ -174,7 +174,7 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
             },
             confirmButton = {
                 Button(onClick = {
-                    val days = reminderDays.toIntOrNull()
+                    val days = reminderDays.mapNotNull { it.digitToIntOrNull() }.joinToString("").toIntOrNull()
                     if (title.isBlank() || category.isBlank() || days == null || days !in 0..365) {
                         validation = "عنوان، دسته‌بندی و بازه یادآوری معتبر را وارد کن (۰ تا ۳۶۵ روز)."
                         return@Button
