@@ -2,6 +2,9 @@ package ir.hamrahyar.app.data
 
 import android.content.Context
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -60,4 +63,47 @@ class VehiclePersistenceTest {
             assertEquals(0, database.expenseDao().observeAll().first().size)
         } finally { database.close(); context.deleteDatabase(name) }
     }
+
+    @Test
+    fun migration14To15PreservesExpensesAndCreatesVehicleRelations() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "vehicle-migration-" + UUID.randomUUID() + ".db"
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(name)
+                .callback(object : SupportSQLiteOpenHelper.Callback(14) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL("""CREATE TABLE expenses (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, title TEXT NOT NULL, amountToman INTEGER NOT NULL, category TEXT NOT NULL, spentAtMillis INTEGER NOT NULL, transactionType TEXT NOT NULL DEFAULT 'هزینه')""")
+                        db.execSQL("INSERT INTO expenses (id, title, amountToman, category, spentAtMillis, transactionType) VALUES (7, 'هزینه قبلی', 9000, 'عمومی', 1000, 'هزینه')")
+                    }
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                }).build()
+        )
+        try {
+            val db = helper.writableDatabase
+            HamrahYarDatabase.MIGRATION_14_15.migrate(db)
+            db.query("SELECT id, amountToman FROM expenses WHERE id = 7").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals(9000L, cursor.getLong(1))
+            }
+            db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('vehicles', 'vehicle_odometer_entries', 'vehicle_maintenance')").use { cursor ->
+                var count = 0
+                while (cursor.moveToNext()) count++
+                assertEquals(3, count)
+            }
+            db.query("PRAGMA foreign_key_list(vehicle_maintenance)").use { cursor ->
+                val relations = mutableMapOf<String, String>()
+                while (cursor.moveToNext()) relations[cursor.getString(2)] = cursor.getString(6)
+                assertEquals("CASCADE", relations["vehicles"])
+                assertEquals("SET NULL", relations["expenses"])
+            }
+            db.query("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'index_vehicle_maintenance_dueAtMillis'").use { cursor ->
+                assertTrue(cursor.moveToFirst())
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase(name)
+        }
+    }
+
 }
