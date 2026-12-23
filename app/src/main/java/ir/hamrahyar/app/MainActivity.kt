@@ -197,7 +197,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
 
     val taskAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            runCatching { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             selectedCustomSoundUri = uri.toString()
             selectedReminderSound = ReminderAudioSettings.SOUND_CUSTOM
         }
