@@ -13,6 +13,12 @@ class DocumentReminderInputTest {
     }
 
     @Test
+    fun formatsDisplayedCountsWithPersianDigits() {
+        assertEquals("۳۰", DocumentReminderInput.formatPersianDigits(30))
+        assertEquals("۰", DocumentReminderInput.formatPersianDigits(0))
+    }
+
+    @Test
     fun rejectsEmptyInvalidAndOutOfRangeValues() {
         assertNull(DocumentReminderInput.parseDaysBefore(""))
         assertNull(DocumentReminderInput.parseDaysBefore("۳۶۶"))
