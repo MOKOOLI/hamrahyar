@@ -86,10 +86,12 @@ class DatabaseFileRestoreTest {
             val target = File(directory, "hamrahyar.db").apply { writeText("original") }
             val wal = File(target.path + "-wal").apply { writeText("wal-data") }
 
+            var moves = 0
             val failure = runCatching {
                 DatabaseFileRestore.removeSqliteSidecars(target) { source, destination ->
                     Files.move(source.toPath(), destination.toPath())
-                    throw IOException("simulated post-rename failure")
+                    moves++
+                    if (moves == 1) throw IOException("simulated post-rename failure")
                 }
             }.exceptionOrNull()
 
