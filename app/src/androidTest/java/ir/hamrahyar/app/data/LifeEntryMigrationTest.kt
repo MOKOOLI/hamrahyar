@@ -253,4 +253,53 @@ class LifeEntryMigrationTest {
         }
     }
 
+
+    @Test
+    fun migrationTwelveToThirteenCreatesAttachmentTableAndIndexes() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name("migration-v12-test.db")
+                .callback(object : SupportSQLiteOpenHelper.Callback(12) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL("""
+                            CREATE TABLE documents (
+                                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                title TEXT NOT NULL, category TEXT NOT NULL, issuer TEXT NOT NULL,
+                                documentNumber TEXT NOT NULL, ownerLocalId INTEGER, issueAtMillis INTEGER,
+                                expirationAtMillis INTEGER, notes TEXT NOT NULL, reminderDaysBefore INTEGER NOT NULL,
+                                expirationReminderNotifiedForMillis INTEGER, isArchived INTEGER NOT NULL,
+                                createdAtMillis INTEGER NOT NULL, updatedAtMillis INTEGER NOT NULL
+                            )
+                        """.trimIndent())
+                        db.execSQL("INSERT INTO documents (id,title,category,issuer,documentNumber,notes,reminderDaysBefore,isArchived,createdAtMillis,updatedAtMillis) VALUES (5,'گذرنامه','هویتی','','','',30,0,1,1)")
+                    }
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                }).build()
+        )
+        try {
+            val db = helper.writableDatabase
+            HamrahYarDatabase.MIGRATION_12_13.migrate(db)
+            db.query("SELECT title FROM documents WHERE id = 5").use { cursor ->
+                assertTrue("سند قبلی باید حفظ شود", cursor.moveToFirst())
+                assertEquals("گذرنامه", cursor.getString(0))
+            }
+            db.query("PRAGMA table_info(document_attachments)").use { cursor ->
+                val columns = mutableSetOf<String>()
+                while (cursor.moveToNext()) columns += cursor.getString(1)
+                assertTrue(columns.containsAll(setOf("documentId", "displayName", "mimeType", "sizeBytes", "storedFileName", "sha256", "createdAtMillis")))
+            }
+            db.query("PRAGMA foreign_key_list(document_attachments)").use { cursor ->
+                assertTrue("رابطه پیوست به سند باید با کلید خارجی ثبت شود", cursor.moveToFirst())
+                assertEquals("documents", cursor.getString(2))
+            }
+            db.query("SELECT name FROM sqlite_master WHERE type='index' AND name='index_document_attachments_storedFileName'").use { cursor ->
+                assertTrue("شاخص یکتای نام فایل ساخته نشده است", cursor.moveToFirst())
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase("migration-v12-test.db")
+        }
+    }
+
 }
