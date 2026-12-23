@@ -88,6 +88,7 @@ internal object BackupArchiveRestoreTransaction {
                 }
                 if (attachmentsBackedUp) move(attachmentsBackup, targetAttachments)
                 if (databaseBackedUp) move(databaseBackup, targetDatabase)
+                delete(rollbackDirectory)
             } catch (rollbackFailure: Exception) {
                 throw RollbackFailedException(rollbackDirectory, replaceFailure).also {
                     it.addSuppressed(rollbackFailure)
