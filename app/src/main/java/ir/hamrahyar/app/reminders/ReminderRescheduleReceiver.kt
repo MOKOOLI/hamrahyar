@@ -3,6 +3,7 @@ package ir.hamrahyar.app.reminders
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,8 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                         ReminderScheduler.schedule(appContext, reminderId, entry.title, dueAt)
                     }
                 }
+            } catch (error: Exception) {
+                Log.e(TAG, "Could not restore pending reminders", error)
             } finally {
                 pendingResult.finish()
             }
@@ -52,6 +55,7 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        private const val TAG = "ReminderRecovery"
         private const val LIFE_REMINDER_BASE = 1_000_000_000L
     }
 }
