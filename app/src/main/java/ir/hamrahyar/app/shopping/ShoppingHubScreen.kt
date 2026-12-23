@@ -38,6 +38,7 @@ import androidx.room.withTransaction
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import ir.hamrahyar.app.data.ShoppingInputValidator
 import ir.hamrahyar.app.data.ShoppingFilter
+import ir.hamrahyar.app.data.ShoppingSortOrder
 import ir.hamrahyar.app.data.ShoppingItemEntity
 import ir.hamrahyar.app.data.ShoppingListEntity
 import ir.hamrahyar.app.data.ShoppingMath
@@ -69,6 +70,7 @@ fun ShoppingHubScreen(
     var unitPrice by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("متفرقه") }
     var itemSearchQuery by remember { mutableStateOf("") }
+    var sortOrder by remember { mutableStateOf(ShoppingSortOrder.DEFAULT) }
     var validationError by remember { mutableStateOf<String?>(null) }
 
     val visibleLists = if (showTemplates) templates else lists
@@ -84,7 +86,7 @@ fun ShoppingHubScreen(
     val shoppingItems by itemsFlow.collectAsState(initial = emptyList())
     val total = ShoppingMath.total(shoppingItems)
     val purchasedTotal = ShoppingMath.total(shoppingItems, purchasedOnly = true)
-    val visibleItems = ShoppingFilter.filter(shoppingItems, itemSearchQuery)
+    val visibleItems = ShoppingFilter.sort(ShoppingFilter.filter(shoppingItems, itemSearchQuery), sortOrder)
     LaunchedEffect(selectedListId) { itemSearchQuery = "" }
 
     Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -181,6 +183,38 @@ fun ShoppingHubScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+            if (shoppingItems.size > 1) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item {
+                        FilterChip(
+                            selected = sortOrder == ShoppingSortOrder.DEFAULT,
+                            onClick = { sortOrder = ShoppingSortOrder.DEFAULT },
+                            label = { Text("پیش‌فرض") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = sortOrder == ShoppingSortOrder.NAME,
+                            onClick = { sortOrder = ShoppingSortOrder.NAME },
+                            label = { Text("نام کالا") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = sortOrder == ShoppingSortOrder.CATEGORY,
+                            onClick = { sortOrder = ShoppingSortOrder.CATEGORY },
+                            label = { Text("دسته‌بندی") }
+                        )
+                    }
+                    item {
+                        FilterChip(
+                            selected = sortOrder == ShoppingSortOrder.PRICE,
+                            onClick = { sortOrder = ShoppingSortOrder.PRICE },
+                            label = { Text("قیمت واحد") }
+                        )
+                    }
+                }
             }
             if (shoppingItems.isEmpty()) {
                 Card(shape = RoundedCornerShape(14.dp)) { Text("هنوز کالایی در این فهرست نیست.", modifier = Modifier.padding(14.dp)) }
