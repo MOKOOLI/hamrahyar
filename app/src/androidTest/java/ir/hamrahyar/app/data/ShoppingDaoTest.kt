@@ -13,6 +13,42 @@ import java.util.UUID
 
 class ShoppingDaoTest {
     @Test
+    fun updatingShoppingItemPersistsAllEditableFields() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "shopping-edit-" + UUID.randomUUID() + ".db"
+        val database = Room.databaseBuilder(context, HamrahYarDatabase::class.java, name).build()
+        try {
+            val listId = database.shoppingDao().insertList(ShoppingListEntity(name = "خرید روزانه"))
+            val itemId = database.shoppingDao().insertItem(
+                ShoppingItemEntity(listId = listId, name = "شیر", quantity = 1, unitPriceToman = 20_000)
+            )
+            val original = database.shoppingDao().getItems(listId).single()
+            database.shoppingDao().updateItem(
+                original.copy(
+                    name = "شیر کم‌چرب",
+                    quantity = 2,
+                    unit = "بطری",
+                    unitPriceToman = 25_000,
+                    category = "لبنیات",
+                    updatedAtMillis = 1234L
+                )
+            )
+            val updated = database.shoppingDao().getItems(listId).single()
+            assertEquals(itemId, updated.id)
+            assertEquals("شیر کم‌چرب", updated.name)
+            assertEquals(2L, updated.quantity)
+            assertEquals("بطری", updated.unit)
+            assertEquals(25_000L, updated.unitPriceToman)
+            assertEquals("لبنیات", updated.category)
+            assertEquals(1234L, updated.updatedAtMillis)
+            assertEquals(listId, updated.listId)
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
     fun purchasedItemsCreateOneLinkedFinanceExpenseAtomically() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "shopping-finance-" + UUID.randomUUID() + ".db"
