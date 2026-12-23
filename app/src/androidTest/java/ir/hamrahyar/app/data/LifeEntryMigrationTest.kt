@@ -195,4 +195,62 @@ class LifeEntryMigrationTest {
         }
     }
 
+
+    @Test
+    fun migrationElevenToTwelvePreservesDocumentsAndAddsReminderDeliveryState() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val callback = object : SupportSQLiteOpenHelper.Callback(11) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE documents (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        title TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        issuer TEXT NOT NULL,
+                        documentNumber TEXT NOT NULL,
+                        ownerLocalId INTEGER,
+                        issueAtMillis INTEGER,
+                        expirationAtMillis INTEGER,
+                        notes TEXT NOT NULL,
+                        reminderDaysBefore INTEGER NOT NULL,
+                        isArchived INTEGER NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        updatedAtMillis INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    INSERT INTO documents
+                    (id, title, category, issuer, documentNumber, ownerLocalId, issueAtMillis,
+                     expirationAtMillis, notes, reminderDaysBefore, isArchived, createdAtMillis, updatedAtMillis)
+                    VALUES (17, 'گواهینامه', 'هویتی', 'راهور', 'DOC-17', NULL, NULL,
+                            2000000000000, 'یادداشت قبلی', 30, 0, 1800000000000, 1800000000000)
+                """.trimIndent())
+            }
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name("migration-v11-test.db")
+                .callback(callback)
+                .build()
+        )
+        try {
+            val db = helper.writableDatabase
+            HamrahYarDatabase.MIGRATION_11_12.migrate(db)
+            db.query("""
+                SELECT id, title, expirationAtMillis, expirationReminderNotifiedForMillis
+                FROM documents WHERE id = 17
+            """.trimIndent()).use { cursor ->
+                check(cursor.moveToFirst()) { "سند نسخه ۱۱ پس از مهاجرت حذف شده است" }
+                assertEquals(17L, cursor.getLong(0))
+                assertEquals("گواهینامه", cursor.getString(1))
+                assertEquals(2_000_000_000_000L, cursor.getLong(2))
+                assertTrue(cursor.isNull(3))
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase("migration-v11-test.db")
+        }
+    }
+
 }
