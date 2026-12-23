@@ -172,6 +172,7 @@ object DatabaseBackup {
                     output.fd.sync()
                 }
             }
+            preserveUnmanagedAttachmentFiles(targetAttachments, stagedAttachments)
 
             checkpoint(database, "پایگاه داده در حال استفاده است؛ بازیابی آرشیو انجام نشد و اطلاعات فعلی حفظ شد.")
             database.close()
@@ -201,6 +202,35 @@ object DatabaseBackup {
             stagedAttachments.deleteRecursively()
             if (!preserveRollback) rollbackDirectory.deleteRecursively()
         }
+    }
+
+    /**
+     * The attachment folder is private and normally contains UUID files only.
+     * Preserve direct regular files with unknown names rather than deleting them
+     * during a restore. Unknown directories or symlinks abort restore safely.
+     */
+    private fun preserveUnmanagedAttachmentFiles(currentDirectory: File, stagedDirectory: File) {
+        if (!currentDirectory.exists()) return
+        require(currentDirectory.isDirectory &&
+            currentDirectory.canonicalFile.parentFile == currentDirectory.parentFile?.canonicalFile
+        ) {
+            "مسیر پوشه پیوست‌های فعلی معتبر نیست؛ بازیابی برای حفظ داده متوقف شد."
+        }
+        currentDirectory.listFiles().orEmpty()
+            .filterNot { DocumentAttachmentStore.isSafeStoredFileName(it.name) }
+            .forEach { existing ->
+                require(existing.isFile && existing.canonicalFile.parentFile == currentDirectory.canonicalFile) {
+                    "پوشه پیوست‌ها شامل پوشه یا پیوند ناشناخته است؛ برای جلوگیری از حذف داده، بازیابی متوقف شد."
+                }
+                val preserved = File(stagedDirectory, existing.name)
+                require(!preserved.exists()) { "نام فایل ناشناخته با محتوای آرشیو تداخل دارد." }
+                FileInputStream(existing).use { input ->
+                    FileOutputStream(preserved).use { output ->
+                        input.copyTo(output)
+                        output.fd.sync()
+                    }
+                }
+            }
     }
 
     internal fun rejectRawBackupWithMissingAttachments(file: File) {
