@@ -49,8 +49,16 @@ object ReminderScheduler {
     ) {
         val rule = PersianRepeatRule.fromIntervalDays(intervalDays)
         val (anchorDay, anchorMonth) = PersianRecurrence.persianDateParts(firstDueAtMillis)
+        val now = System.currentTimeMillis()
+        // On boot/time changes the original due time may already have passed.
+        // Skip missed occurrences so rescheduling cannot immediately replay an old alert.
+        val nextDue = if (firstDueAtMillis > now) firstDueAtMillis else {
+            PersianRecurrence.nextOccurrenceAfter(
+                firstDueAtMillis, rule, now, anchorDay = anchorDay, anchorMonth = anchorMonth
+            )
+        }
         enqueueRecurringOccurrence(
-            context, reminderId, title, firstDueAtMillis, rule, message, anchorDay, anchorMonth
+            context, reminderId, title, nextDue, rule, message, anchorDay, anchorMonth
         )
     }
 
