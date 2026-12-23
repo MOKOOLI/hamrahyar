@@ -45,7 +45,7 @@ object DatabaseBackup {
                     output.fd.sync()
                 }
             }
-            validateBackup(temp)
+            validateBackup(context, temp)
 
             FileOutputStream(staged).use { output ->
                 FileInputStream(temp).use { input -> input.copyTo(output) }
@@ -84,7 +84,7 @@ object DatabaseBackup {
         }
     }
 
-    private fun validateBackup(file: File) {
+    internal fun validateBackup(context: Context, file: File) {
         require(file.isFile && file.length() >= 100L) {
             "فایل پشتیبان ناقص یا خالی است."
         }
@@ -115,5 +115,8 @@ object DatabaseBackup {
         } finally {
             backupDb.close()
         }
+
+        // SQLite integrity/version alone do not prove this is a valid HamrahYar database.
+        HamrahYarDatabase.validateBackupSchema(context, file)
     }
 }
