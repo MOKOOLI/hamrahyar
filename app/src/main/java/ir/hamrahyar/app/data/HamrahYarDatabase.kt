@@ -7,6 +7,8 @@ import androidx.room.RoomDatabase
 import androidx.room.withTransaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import java.io.File
+import java.util.UUID
 
 @Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class], version = 8, exportSchema = false)
 abstract class HamrahYarDatabase : RoomDatabase() {
@@ -139,6 +141,34 @@ abstract class HamrahYarDatabase : RoomDatabase() {
         private val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE life_entries ADD COLUMN repeatIntervalDays INTEGER")
+            }
+        }
+
+        /** Validates Room's generated schema on an isolated copy, never on the live database. */
+        internal fun validateBackupSchema(context: Context, backupFile: File) {
+            val name = "hamrahyar-validation-${UUID.randomUUID()}.db"
+            val validationFile = context.getDatabasePath(name)
+            validationFile.parentFile?.mkdirs()
+            backupFile.copyTo(validationFile, overwrite = true)
+
+            val validationDatabase = Room.databaseBuilder(
+                context.applicationContext,
+                HamrahYarDatabase::class.java,
+                name
+            ).addMigrations(
+                MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
+                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8
+            ).build()
+
+            try {
+                // Opening invokes Room's generated entity/column/index validation.
+                validationDatabase.openHelper.writableDatabase
+            } finally {
+                validationDatabase.close()
+                context.deleteDatabase(name)
+                File(validationFile.path + "-wal").delete()
+                File(validationFile.path + "-shm").delete()
+                File(validationFile.path + "-journal").delete()
             }
         }
 
