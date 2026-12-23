@@ -108,6 +108,7 @@ class DatabaseBackupEncryptionIntegrationTest {
                 }
             }
             source.close()
+            DatabaseBackup.validateBackup(context, context.getDatabasePath(name))
 
             BackupArchiveCodec.write(
                 databaseFile = context.getDatabasePath(name),
