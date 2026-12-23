@@ -70,4 +70,28 @@ class DocumentDaoTest {
         assertTrue(dao.search("کارت").first().isEmpty())
         assertTrue(dao.findById(id)?.isArchived == true)
     }
+    @Test
+    fun expirationReminderCanBeMarkedOnlyOnceForTheSameExpiry() = runBlocking {
+        val dao = database.documentDao()
+        val id = dao.insert(
+            DocumentEntity(
+                title = "کارت خودرو",
+                category = "خودرو",
+                expirationAtMillis = 5_000L
+            )
+        )
+
+        assertEquals(1, dao.markExpirationReminderNotified(id, 5_000L))
+        assertEquals(0, dao.markExpirationReminderNotified(id, 5_000L))
+        assertEquals(5_000L, dao.findById(id)?.expirationReminderNotifiedForMillis)
+
+        val current = dao.findById(id)!!
+        dao.update(current.copy(
+            expirationAtMillis = 8_000L,
+            expirationReminderNotifiedForMillis = null
+        ))
+        assertEquals(1, dao.markExpirationReminderNotified(id, 8_000L))
+        assertEquals(8_000L, dao.findById(id)?.expirationReminderNotifiedForMillis)
+    }
+
 }
