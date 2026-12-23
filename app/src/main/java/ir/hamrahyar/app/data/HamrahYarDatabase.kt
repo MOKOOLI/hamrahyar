@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import java.io.File
 import java.util.UUID
 
-@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class, ScheduledCommunicationEntity::class, DocumentEntity::class, DocumentAttachmentEntity::class, ShoppingListEntity::class, ShoppingItemEntity::class], version = 14, exportSchema = false)
+@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class, ScheduledCommunicationEntity::class, DocumentEntity::class, DocumentAttachmentEntity::class, ShoppingListEntity::class, ShoppingItemEntity::class, VehicleEntity::class, VehicleOdometerEntryEntity::class, VehicleMaintenanceEntity::class], version = 15, exportSchema = false)
 abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun expenseDao(): ExpenseDao
@@ -22,6 +22,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun documentDao(): DocumentDao
     abstract fun documentAttachmentDao(): DocumentAttachmentDao
     abstract fun shoppingDao(): ShoppingDao
+    abstract fun vehicleDao(): VehicleDao
 
     /** Creates at most one finance expense for the purchased items in a shopping list. */
     suspend fun recordShoppingExpense(listId: Long): Boolean = withTransaction {
@@ -46,6 +47,28 @@ abstract class HamrahYarDatabase : RoomDatabase() {
         )
         true
     }
+    /** Adds a monotonic odometer reading and updates the vehicle snapshot atomically. */
+    suspend fun addVehicleOdometerReading(vehicleId: Long, readingKm: Long, recordedAtMillis: Long = System.currentTimeMillis(), note: String = ""): Boolean = withTransaction {
+        if (readingKm < 0L) return@withTransaction false
+        val vehicle = vehicleDao().getVehicle(vehicleId) ?: return@withTransaction false
+        if (vehicle.isArchived || readingKm < vehicle.currentOdometerKm) return@withTransaction false
+        vehicleDao().insertOdometerEntry(VehicleOdometerEntryEntity(vehicleId = vehicleId, odometerKm = readingKm, recordedAtMillis = recordedAtMillis, note = note.trim()))
+        vehicleDao().updateVehicle(vehicle.copy(currentOdometerKm = readingKm, updatedAtMillis = System.currentTimeMillis()))
+        true
+    }
+
+    /** Posts a maintenance amount once, keeping the finance row and vehicle history linked. */
+    suspend fun recordVehicleMaintenanceExpense(maintenanceId: Long): Boolean = withTransaction {
+        val maintenance = vehicleDao().getMaintenance(maintenanceId) ?: return@withTransaction false
+        if (maintenance.financialExpenseId != null) return@withTransaction false
+        val vehicle = vehicleDao().getVehicle(maintenance.vehicleId) ?: return@withTransaction false
+        val amount = maintenance.amountToman ?: return@withTransaction false
+        if (amount <= 0L || vehicle.isArchived) return@withTransaction false
+        val expenseId = expenseDao().insert(ExpenseEntity(title = "خودرو: ${vehicle.displayName} - ${maintenance.title}", amountToman = amount, category = "خودرو", spentAtMillis = maintenance.performedAtMillis, transactionType = "هزینه"))
+        vehicleDao().updateMaintenance(maintenance.copy(financialExpenseId = expenseId))
+        true
+    }
+
     /** Records a payment atomically and settles the obligation at zero balance. */
     suspend fun recordPayment(
         obligationId: Long,
@@ -290,6 +313,19 @@ abstract class HamrahYarDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""CREATE TABLE IF NOT EXISTS vehicles (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, displayName TEXT NOT NULL, make TEXT NOT NULL, model TEXT NOT NULL, modelYear INTEGER, plateNumber TEXT NOT NULL, currentOdometerKm INTEGER NOT NULL, isArchived INTEGER NOT NULL, createdAtMillis INTEGER NOT NULL, updatedAtMillis INTEGER NOT NULL)""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_vehicles_isArchived_updatedAtMillis ON vehicles(isArchived, updatedAtMillis)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS vehicle_odometer_entries (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, vehicleId INTEGER NOT NULL, odometerKm INTEGER NOT NULL, recordedAtMillis INTEGER NOT NULL, note TEXT NOT NULL, FOREIGN KEY(vehicleId) REFERENCES vehicles(id) ON UPDATE NO ACTION ON DELETE CASCADE)""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_vehicle_odometer_entries_vehicleId_recordedAtMillis ON vehicle_odometer_entries(vehicleId, recordedAtMillis)")
+                db.execSQL("""CREATE TABLE IF NOT EXISTS vehicle_maintenance (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, vehicleId INTEGER NOT NULL, title TEXT NOT NULL, category TEXT NOT NULL, performedAtMillis INTEGER NOT NULL, odometerKm INTEGER, amountToman INTEGER, notes TEXT NOT NULL, dueAtMillis INTEGER, dueOdometerKm INTEGER, financialExpenseId INTEGER, createdAtMillis INTEGER NOT NULL, FOREIGN KEY(vehicleId) REFERENCES vehicles(id) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(financialExpenseId) REFERENCES expenses(id) ON UPDATE NO ACTION ON DELETE SET NULL)""")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_vehicle_maintenance_vehicleId_performedAtMillis ON vehicle_maintenance(vehicleId, performedAtMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_vehicle_maintenance_dueAtMillis ON vehicle_maintenance(dueAtMillis)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_vehicle_maintenance_financialExpenseId ON vehicle_maintenance(financialExpenseId)")
+            }
+        }
+
         /** Validates Room's generated schema on an isolated copy, never on the live database. */
         internal fun validateBackupSchema(context: Context, backupFile: File) {
             val name = "hamrahyar-validation-${UUID.randomUUID()}.db"
@@ -303,7 +339,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
                 name
             ).addMigrations(
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
-                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14
+                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15
             ).build()
 
             try {
@@ -328,7 +364,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
                     context.applicationContext,
                     HamrahYarDatabase::class.java,
                     "hamrahyar.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
                     .build().also { INSTANCE = it }
             }
     }
