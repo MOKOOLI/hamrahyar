@@ -48,6 +48,7 @@ import ir.hamrahyar.app.documents.DocumentReminderInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 
 @Composable
 fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier) {
@@ -65,12 +66,14 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
             scope.launch {
                 runCatching {
                     withContext(Dispatchers.IO) {
-                        val copied = DocumentAttachmentStore.copyFromUri(context, documentId, uri)
-                        try {
-                            attachmentDao.insert(copied)
-                        } catch (error: Throwable) {
-                            DocumentAttachmentStore.deletePrivateFile(context, copied)
-                            throw error
+                        DocumentAttachmentStore.storageMutex.withLock {
+                            val copied = DocumentAttachmentStore.copyFromUri(context, documentId, uri)
+                            try {
+                                attachmentDao.insert(copied)
+                            } catch (error: Throwable) {
+                                DocumentAttachmentStore.deletePrivateFile(context, copied)
+                                throw error
+                            }
                         }
                     }
                 }.onSuccess {
@@ -171,8 +174,12 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
                                         scope.launch {
                                             runCatching {
                                                 withContext(Dispatchers.IO) {
-                                                    DocumentAttachmentStore.deletePrivateFile(context, attachment)
-                                                    attachmentDao.deleteById(attachment.id)
+                                                    DocumentAttachmentStore.storageMutex.withLock {
+                                                        val deleted = attachmentDao.deleteById(attachment.id)
+                                                        if (deleted > 0) {
+                                                            DocumentAttachmentStore.deletePrivateFile(context, attachment)
+                                                        }
+                                                    }
                                                 }
                                             }.onFailure {
                                                 Toast.makeText(context, "حذف پیوست انجام نشد.", Toast.LENGTH_SHORT).show()
