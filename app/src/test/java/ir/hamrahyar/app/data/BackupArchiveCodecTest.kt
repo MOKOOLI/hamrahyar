@@ -1,0 +1,131 @@
+package ir.hamrahyar.app.data
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import java.util.Properties
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BackupArchiveCodecTest {
+    @Test
+    fun roundTripPreservesDatabaseAndAttachmentBytes() = withTempDirectory { root ->
+        val database = File(root, "source.db").apply { writeText("sqlite-room-fixture") }
+        val attachments = File(root, "attachments").apply { mkdirs() }
+        val storedName = UUID.randomUUID().toString() + ".pdf"
+        val attachmentBytes = "%PDF-1.7\nfixture attachment".toByteArray()
+        File(attachments, storedName).writeBytes(attachmentBytes)
+        val record = BackupArchiveCodec.AttachmentRecord(
+            storedFileName = storedName,
+            mimeType = "application/pdf",
+            sizeBytes = attachmentBytes.size.toLong(),
+            sha256 = attachmentBytes.sha256()
+        )
+        val archive = File(root, "backup.hybackup")
+        BackupArchiveCodec.write(database, attachments, listOf(record), archive)
+
+        val extracted = BackupArchiveCodec.extract(archive, File(root, "restore"))
+        assertEquals(database.readBytes().toList(), extracted.databaseFile.readBytes().toList())
+        assertEquals(attachmentBytes.toList(), File(extracted.attachmentDirectory, storedName).readBytes().toList())
+        assertEquals(listOf(record), extracted.attachments)
+    }
+
+    @Test
+    fun rejectsAttachmentWithTamperedBytesAndCleansStaging() = withTempDirectory { root ->
+        val databaseBytes = "database-fixture".toByteArray()
+        val attachmentBytes = "%PDF-1.7\noriginal".toByteArray()
+        val storedName = UUID.randomUUID().toString() + ".pdf"
+        val manifest = manifest(databaseBytes, storedName, attachmentBytes, "application/pdf")
+        val archive = File(root, "tampered.zip")
+        writeZip(archive, manifest, databaseBytes, storedName to "%PDF-1.7\nchanged".toByteArray())
+        val staging = File(root, "staging")
+
+        val result = runCatching { BackupArchiveCodec.extract(archive, staging) }
+        assertTrue(result.isFailure)
+        assertFalse(staging.exists())
+    }
+
+    @Test
+    fun rejectsPathTraversalInManifestBeforeWritingFiles() = withTempDirectory { root ->
+        val databaseBytes = "database-fixture".toByteArray()
+        val properties = Properties().apply {
+            setProperty("formatVersion", "1")
+            setProperty("database.sha256", databaseBytes.sha256())
+            setProperty("attachment.count", "1")
+            setProperty("attachment.0.name", "../escape.pdf")
+            setProperty("attachment.0.mime", "application/pdf")
+            setProperty("attachment.0.size", "5")
+            setProperty("attachment.0.sha256", ByteArray(32).sha256())
+        }
+        val manifest = ByteArrayOutputStream().use { properties.store(it, null); it.toByteArray() }
+        val archive = File(root, "traversal.zip")
+        writeZip(archive, manifest, databaseBytes, null)
+        val outside = File(root, "escape.pdf")
+        val result = runCatching { BackupArchiveCodec.extract(archive, File(root, "staging")) }
+
+        assertTrue(result.isFailure)
+        assertFalse(outside.exists())
+    }
+
+    @Test
+    fun rejectsMissingAttachmentEntry() = withTempDirectory { root ->
+        val databaseBytes = "database-fixture".toByteArray()
+        val attachmentBytes = "%PDF-1.7".toByteArray()
+        val storedName = UUID.randomUUID().toString() + ".pdf"
+        val manifest = manifest(databaseBytes, storedName, attachmentBytes, "application/pdf")
+        val archive = File(root, "missing.zip")
+        writeZip(archive, manifest, databaseBytes, null)
+
+        val result = runCatching { BackupArchiveCodec.extract(archive, File(root, "staging")) }
+        assertTrue(result.isFailure)
+    }
+
+    private fun manifest(
+        database: ByteArray,
+        name: String,
+        attachment: ByteArray,
+        mime: String
+    ): ByteArray = ByteArrayOutputStream().use { output ->
+        Properties().apply {
+            setProperty("formatVersion", "1")
+            setProperty("database.sha256", database.sha256())
+            setProperty("attachment.count", "1")
+            setProperty("attachment.0.name", name)
+            setProperty("attachment.0.mime", mime)
+            setProperty("attachment.0.size", attachment.size.toString())
+            setProperty("attachment.0.sha256", attachment.sha256())
+        }.store(output, null)
+        output.toByteArray()
+    }
+
+    private fun writeZip(
+        destination: File,
+        manifest: ByteArray,
+        database: ByteArray,
+        attachment: Pair<String, ByteArray>?
+    ) {
+        ZipOutputStream(FileOutputStream(destination)).use { zip ->
+            zip.putNextEntry(ZipEntry("manifest.properties")); zip.write(manifest); zip.closeEntry()
+            zip.putNextEntry(ZipEntry("database.sqlite")); zip.write(database); zip.closeEntry()
+            attachment?.let { (name, bytes) ->
+                zip.putNextEntry(ZipEntry("attachments/$name")); zip.write(bytes); zip.closeEntry()
+            }
+        }
+    }
+
+    private fun ByteArray.sha256(): String =
+        MessageDigest.getInstance("SHA-256").digest(this).joinToString("") { "%02x".format(it) }
+
+    private fun withTempDirectory(block: (File) -> Unit) {
+        val root = kotlin.io.path.createTempDirectory("hamrahyar-archive-test").toFile()
+        try { block(root) } finally { root.deleteRecursively() }
+    }
+}
