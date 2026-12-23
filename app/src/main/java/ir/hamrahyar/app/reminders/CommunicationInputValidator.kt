@@ -44,7 +44,7 @@ object CommunicationInputValidator {
 
     private fun isPhone(value: String): Boolean {
         if (!PHONE.matches(value)) return false
-        val digits = value.count(Char::isDigit)
+        val digits = value.count { it.isDigit() }
         return digits in 7..15
     }
 
