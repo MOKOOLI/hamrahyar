@@ -41,6 +41,7 @@ import ir.hamrahyar.app.PersianDatePickerDialog
 import ir.hamrahyar.app.calendar.PersianDateFormatter
 import ir.hamrahyar.app.data.DocumentEntity
 import ir.hamrahyar.app.data.HamrahYarDatabase
+import ir.hamrahyar.app.documents.DocumentReminderInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -168,14 +169,14 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
                     OutlinedTextField(notes, { notes = it }, label = { Text("یادداشت") }, minLines = 2,
                         modifier = Modifier.fillMaxWidth())
                     validation?.let { message -> Text(message, color = MaterialTheme.colorScheme.error) }
-                    Text("پیوست فایل و اعلان انقضا در مرحله بعد اضافه می‌شود.",
+                    Text("پیوست فایل هنوز اضافه نشده است؛ یادآوری انقضا با اعلان محلی زمان‌بندی می‌شود.",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                 }
             },
             confirmButton = {
                 Button(onClick = {
-                    val days = reminderDays.mapNotNull { it.digitToIntOrNull() }.joinToString("").toIntOrNull()
-                    if (title.isBlank() || category.isBlank() || days == null || days !in 0..365) {
+                    val days = DocumentReminderInput.parseDaysBefore(reminderDays)
+                    if (title.isBlank() || category.isBlank() || days == null) {
                         validation = "عنوان، دسته‌بندی و بازه یادآوری معتبر را وارد کن (۰ تا ۳۶۵ روز)."
                         return@Button
                     }
