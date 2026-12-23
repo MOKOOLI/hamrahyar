@@ -27,6 +27,8 @@ data class DocumentEntity(
     val expirationAtMillis: Long? = null,
     val notes: String = "",
     val reminderDaysBefore: Int = 30,
+    /** Expiration timestamp for which a local reminder has already been delivered. */
+    val expirationReminderNotifiedForMillis: Long? = null,
     val isArchived: Boolean = false,
     val createdAtMillis: Long = System.currentTimeMillis(),
     val updatedAtMillis: Long = System.currentTimeMillis()
