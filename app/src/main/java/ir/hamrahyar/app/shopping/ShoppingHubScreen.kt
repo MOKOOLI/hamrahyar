@@ -118,24 +118,48 @@ fun ShoppingHubScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(selectedList.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("باقی‌مانده: ${ShoppingMath.remainingCount(shoppingItems)} قلم", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        if (showTemplates) "اقلام الگو: ${shoppingItems.size} قلم"
+                        else "باقی‌مانده: ${ShoppingMath.remainingCount(shoppingItems)} قلم",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
                 if (showTemplates) {
                     Button(onClick = {
-                        scope.launch(Dispatchers.IO) {
-                            database.withTransaction {
-                                val source = database.shoppingDao().findList(selectedList.id) ?: return@withTransaction
-                                val newId = database.shoppingDao().insertList(
-                                    ShoppingListEntity(name = source.name, updatedAtMillis = System.currentTimeMillis())
-                                )
-                                database.shoppingDao().getItems(source.id).forEach { old ->
-                                    database.shoppingDao().insertItem(old.copy(id = 0, listId = newId, isPurchased = false, createdAtMillis = System.currentTimeMillis(), updatedAtMillis = System.currentTimeMillis()))
+                        scope.launch {
+                            try {
+                                val newId = withContext(Dispatchers.IO) {
+                                    database.withTransaction {
+                                        val source = database.shoppingDao().findList(selectedList.id)
+                                            ?: return@withTransaction null
+                                        val createdId = database.shoppingDao().insertList(
+                                            ShoppingListEntity(name = source.name, updatedAtMillis = System.currentTimeMillis())
+                                        )
+                                        database.shoppingDao().getItems(source.id).forEach { old ->
+                                            database.shoppingDao().insertItem(
+                                                old.copy(
+                                                    id = 0,
+                                                    listId = createdId,
+                                                    isPurchased = false,
+                                                    createdAtMillis = System.currentTimeMillis(),
+                                                    updatedAtMillis = System.currentTimeMillis()
+                                                )
+                                            )
+                                        }
+                                        createdId
+                                    }
                                 }
+                                if (newId == null) {
+                                    Toast.makeText(context, "الگوی انتخاب‌شده دیگر در دسترس نیست.", Toast.LENGTH_LONG).show()
+                                } else {
+                                    showTemplates = false
+                                    selectedListId = newId
+                                    Toast.makeText(context, "فهرست از روی الگو ساخته شد.", Toast.LENGTH_SHORT).show()
+                                }
+                            } catch (_: Exception) {
+                                Toast.makeText(context, "ساخت فهرست انجام نشد؛ الگو و اطلاعات آن حفظ شدند.", Toast.LENGTH_LONG).show()
                             }
                         }
-                        showTemplates = false
-                        selectedListId = null
-                        Toast.makeText(context, "فهرست از روی الگو ساخته شد.", Toast.LENGTH_SHORT).show()
                     }) { Text("استفاده از الگو") }
                 } else {
                     if (selectedList.financialExpenseId == null) {
@@ -155,7 +179,19 @@ fun ShoppingHubScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 SummaryValue("برآورد کل", total, Modifier.weight(1f))
-                SummaryValue("خریداری‌شده", purchasedTotal, Modifier.weight(1f))
+                if (showTemplates) {
+                    Card(Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("تعداد اقلام", style = MaterialTheme.typography.labelSmall)
+                            Text("${shoppingItems.size} قلم", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else {
+                    SummaryValue("خریداری‌شده", purchasedTotal, Modifier.weight(1f))
+                }
             }
             if (!showTemplates && purchasedTotal > 0L && selectedList.financialExpenseId == null) {
                 OutlinedButton(onClick = {
@@ -169,7 +205,7 @@ fun ShoppingHubScreen(
             } else if (selectedList.financialExpenseId != null) {
                 Text("هزینه این فهرست قبلاً در دفتر مالی ثبت شده است.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
             }
-            if (!showTemplates && selectedList.financialExpenseId == null) {
+            if (showTemplates || selectedList.financialExpenseId == null) {
                 Button(onClick = {
                     editingItemId = null
                     itemName = ""; quantity = "1"; unit = "عدد"; unitPrice = ""; category = "متفرقه"; validationError = null; showAddItem = true
@@ -226,8 +262,8 @@ fun ShoppingHubScreen(
                         Card(shape = RoundedCornerShape(14.dp)) {
                             Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(
-                                    checked = item.isPurchased,
-                                    enabled = selectedList.financialExpenseId == null,
+                                    checked = !showTemplates && item.isPurchased,
+                                    enabled = !showTemplates && selectedList.financialExpenseId == null,
                                     onCheckedChange = { checked ->
                                         scope.launch(Dispatchers.IO) {
                                             database.shoppingDao().updateItem(item.copy(isPurchased = checked, updatedAtMillis = System.currentTimeMillis()))
@@ -241,7 +277,7 @@ fun ShoppingHubScreen(
                                         Text("جمع: ${ShoppingMath.lineTotal(item.quantity, price).toPersianDigits()} تومان", style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
-                                if (!showTemplates && selectedList.financialExpenseId == null) {
+                                if (showTemplates || selectedList.financialExpenseId == null) {
                                     Column(horizontalAlignment = Alignment.End) {
                                         TextButton(onClick = {
                                             editingItemId = item.id
