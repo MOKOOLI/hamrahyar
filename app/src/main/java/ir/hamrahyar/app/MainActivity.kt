@@ -156,14 +156,16 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
         repeatIntervalDays: Int? = null
     ) {
         val reminder = PendingReminder(taskId, title, due, message, repeatIntervalDays)
+        // Persist the WorkManager schedule even if Android notification permission is denied.
+        // Recurring work can then keep its calendar cadence and start notifying if permission
+        // is granted later, instead of silently losing the schedule at creation time.
+        enqueueReminder(context, reminder)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
         ) {
             pendingReminder = reminder
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            enqueueReminder(context, reminder)
         }
     }
 
