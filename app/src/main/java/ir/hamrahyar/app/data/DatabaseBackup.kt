@@ -11,7 +11,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 object DatabaseBackup {
-    private const val LATEST_DATABASE_VERSION = 11
+    private const val LATEST_DATABASE_VERSION = 12
 
     fun export(context: Context, database: HamrahYarDatabase, destination: Uri) {
         database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
