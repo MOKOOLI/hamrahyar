@@ -100,20 +100,23 @@ internal object BackupEncryption {
                 val header = ByteArray(HEADER_BYTES)
                 readFully(input, header)
                 val parsed = parseHeader(header)
-                val cipher = newCipher(
-                    Cipher.DECRYPT_MODE,
-                    password,
-                    parsed.salt,
-                    parsed.nonce,
-                    parsed.iterations,
-                    header
-                )
-                FileOutputStream(destination).use { output ->
-                    transform(input, output, cipher)
-                    output.fd.sync()
+                try {
+                    val cipher = newCipher(
+                        Cipher.DECRYPT_MODE,
+                        password,
+                        parsed.salt,
+                        parsed.nonce,
+                        parsed.iterations,
+                        header
+                    )
+                    FileOutputStream(destination).use { output ->
+                        transform(input, output, cipher)
+                        output.fd.sync()
+                    }
+                } finally {
+                    parsed.salt.fill(0)
+                    parsed.nonce.fill(0)
                 }
-                parsed.salt.fill(0)
-                parsed.nonce.fill(0)
             }
         } catch (failure: Throwable) {
             destination.delete()
@@ -175,16 +178,19 @@ internal object BackupEncryption {
 
     private fun transform(input: FileInputStream, output: FileOutputStream, cipher: Cipher) {
         val buffer = ByteArray(BUFFER_BYTES)
-        while (true) {
-            val count = input.read(buffer)
-            if (count < 0) break
-            if (count == 0) continue
-            val transformed = cipher.update(buffer, 0, count)
-            if (transformed != null && transformed.isNotEmpty()) output.write(transformed)
+        try {
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                if (count == 0) continue
+                val transformed = cipher.update(buffer, 0, count)
+                if (transformed != null && transformed.isNotEmpty()) output.write(transformed)
+            }
+            val finalBytes = cipher.doFinal()
+            if (finalBytes.isNotEmpty()) output.write(finalBytes)
+        } finally {
+            buffer.fill(0)
         }
-        val finalBytes = cipher.doFinal()
-        if (finalBytes.isNotEmpty()) output.write(finalBytes)
-        buffer.fill(0)
     }
 
     private fun readFully(input: FileInputStream, bytes: ByteArray) {

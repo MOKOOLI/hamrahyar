@@ -16,11 +16,17 @@ import kotlinx.coroutines.sync.withLock
 object DatabaseBackup {
     private const val LATEST_DATABASE_VERSION = 15
 
-    suspend fun export(context: Context, database: HamrahYarDatabase, destination: Uri) =
+    suspend fun export(
+        context: Context,
+        database: HamrahYarDatabase,
+        destination: Uri,
+        password: CharArray? = null
+    ) =
         DocumentAttachmentStore.storageMutex.withLock {
         val sqlite = database.openHelper.writableDatabase
         checkpoint(database, "پایگاه داده در حال استفاده است؛ کمی بعد دوباره پشتیبان‌گیری کن.")
         val archive = File(context.cacheDir, "hamrahyar-export-${UUID.randomUUID()}.hybackup")
+        val encryptedArchive = File(context.cacheDir, "hamrahyar-export-${UUID.randomUUID()}.hyenc")
         try {
             // Hold a write transaction while the database file and attachment manifest are
             // copied. This prevents a concurrent Room writer from changing the DB snapshot
@@ -50,8 +56,12 @@ object DatabaseBackup {
                     attachments = records,
                     destination = archive
                 )
+                val destinationArchive = if (password != null) {
+                    BackupEncryption.encryptFile(archive, encryptedArchive, password)
+                    encryptedArchive
+                } else archive
                 writeArchiveToDestination(
-                    archive = archive,
+                    archive = destinationArchive,
                     openOutput = { context.contentResolver.openOutputStream(destination, "wt") },
                     deleteCreatedDestination = {
                         android.provider.DocumentsContract.deleteDocument(
@@ -65,6 +75,7 @@ object DatabaseBackup {
             }
         } finally {
             archive.delete()
+            encryptedArchive.delete()
         }
     }
 
@@ -97,8 +108,14 @@ object DatabaseBackup {
         }
     }
 
-    suspend fun restore(context: Context, database: HamrahYarDatabase, sourceUri: Uri) {
+    suspend fun restore(
+        context: Context,
+        database: HamrahYarDatabase,
+        sourceUri: Uri,
+        password: CharArray? = null
+    ) {
         val temp = File(context.cacheDir, "hamrahyar-restore-${UUID.randomUUID()}.tmp")
+        val decrypted = File(context.cacheDir, "hamrahyar-restore-${UUID.randomUUID()}.decrypted")
         try {
             context.contentResolver.openInputStream(sourceUri).use { input ->
                 requireNotNull(input) { "فایل پشتیبان قابل خواندن نیست." }
@@ -107,15 +124,21 @@ object DatabaseBackup {
                     output.fd.sync()
                 }
             }
+            val restoreSource = if (BackupEncryption.isEncrypted(temp)) {
+                requireNotNull(password) { "این نسخه پشتیبان رمزگذاری شده است؛ رمز عبور را وارد کن." }
+                BackupEncryption.decryptFile(temp, decrypted, password)
+                decrypted
+            } else temp
             DocumentAttachmentStore.storageMutex.withLock {
-                if (isArchive(temp)) {
-                    restoreArchive(context, database, temp)
+                if (isArchive(restoreSource)) {
+                    restoreArchive(context, database, restoreSource)
                 } else {
-                    restoreSqlite(context, database, temp)
+                    restoreSqlite(context, database, restoreSource)
                 }
             }
         } finally {
             temp.delete()
+            decrypted.delete()
         }
     }
 

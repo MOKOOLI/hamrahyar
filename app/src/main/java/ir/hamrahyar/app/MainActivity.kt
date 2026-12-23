@@ -2,6 +2,7 @@ package ir.hamrahyar.app
 
 import android.Manifest
 import android.content.Context
+import android.net.Uri
 import android.content.res.Configuration
 import android.app.Activity
 import android.app.TimePickerDialog
@@ -47,6 +48,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -904,6 +906,13 @@ private fun LifeHubScreen(
     val context = LocalContext.current
     var showForm by remember { mutableStateOf(false) }
     var showRestoreWarning by remember { mutableStateOf(false) }
+    var showExportPasswordDialog by remember { mutableStateOf(false) }
+    var showRestorePasswordDialog by remember { mutableStateOf(false) }
+    var exportPassword by remember { mutableStateOf("") }
+    var exportPasswordConfirm by remember { mutableStateOf("") }
+    var restorePassword by remember { mutableStateOf("") }
+    var pendingExportPassword by remember { mutableStateOf("") }
+    var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
     var title by remember { mutableStateOf("") }
     var details by remember { mutableStateOf("") }
     var amount by remember { mutableStateOf("") }
@@ -916,22 +925,33 @@ private fun LifeHubScreen(
     val exportBackup = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
-        if (uri != null) scope.launch {
-            runCatching { withContext(Dispatchers.IO) { DatabaseBackup.export(context, database, uri) } }
-                .onSuccess { Toast.makeText(context, "نسخه پشتیبان ذخیره شد.", Toast.LENGTH_LONG).show() }
-                .onFailure { Toast.makeText(context, "خطا در پشتیبان‌گیری: ${it.message}", Toast.LENGTH_LONG).show() }
+        if (uri == null) {
+            pendingExportPassword = ""
+        } else {
+            val password = pendingExportPassword.toCharArray()
+            pendingExportPassword = ""
+            scope.launch {
+                try {
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            DatabaseBackup.export(context, database, uri, password)
+                        }
+                    }
+                        .onSuccess { Toast.makeText(context, "نسخه پشتیبان رمزگذاری‌شده ذخیره شد.", Toast.LENGTH_LONG).show() }
+                        .onFailure { Toast.makeText(context, "خطا در پشتیبان‌گیری: ${it.message}", Toast.LENGTH_LONG).show() }
+                } finally {
+                    password.fill('\u0000')
+                }
+            }
         }
     }
     val importBackup = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri != null) scope.launch {
-            runCatching { withContext(Dispatchers.IO) { DatabaseBackup.restore(context, database, uri) } }
-                .onSuccess {
-                    Toast.makeText(context, "بازیابی انجام شد؛ برنامه دوباره باز می‌شود.", Toast.LENGTH_LONG).show()
-                    (context as? Activity)?.recreate()
-                }
-                .onFailure { Toast.makeText(context, "بازیابی انجام نشد: ${it.message}", Toast.LENGTH_LONG).show() }
+        if (uri != null) {
+            pendingRestoreUri = uri
+            restorePassword = ""
+            showRestorePasswordDialog = true
         }
     }
 
@@ -940,12 +960,12 @@ private fun LifeHubScreen(
         Text("اطلاعات این بخش روی همین دستگاه نگهداری می‌شود.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         Text(
-            "نسخه پشتیبان شامل دیتابیس و پیوست‌های اسناد است؛ فایل رمزگذاری نشده و باید در محل امن نگهداری شود.",
+            "نسخه‌های جدید پشتیبان با رمز عبور رمزگذاری می‌شوند؛ نسخه‌های قدیمی بدون رمز نیز قابل بازیابی‌اند.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { exportBackup.launch("hamrahyar-backup.hybackup") }) { Text("پشتیبان‌گیری") }
+            OutlinedButton(onClick = { showExportPasswordDialog = true }) { Text("پشتیبان‌گیری رمزگذاری‌شده") }
             OutlinedButton(onClick = { showRestoreWarning = true }) {
                 Text("بازیابی اطلاعات")
             }
@@ -1023,6 +1043,110 @@ private fun LifeHubScreen(
                 }) { Text("انتخاب فایل پشتیبان") }
             },
             dismissButton = { TextButton(onClick = { showRestoreWarning = false }) { Text("انصراف") } }
+        )
+    }
+
+    if (showExportPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showExportPasswordDialog = false
+                exportPassword = ""
+                exportPasswordConfirm = ""
+            },
+            title = { Text("رمزگذاری نسخه پشتیبان") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("برای محافظت از اطلاعات، یک رمز عبور حداقل ۸ نویسه‌ای انتخاب کن. این رمز در برنامه ذخیره نمی‌شود.")
+                    OutlinedTextField(
+                        value = exportPassword,
+                        onValueChange = { exportPassword = it },
+                        label = { Text("رمز عبور") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = exportPasswordConfirm,
+                        onValueChange = { exportPasswordConfirm = it },
+                        label = { Text("تکرار رمز عبور") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = exportPassword.length >= 8 && exportPassword == exportPasswordConfirm,
+                    onClick = {
+                        pendingExportPassword = exportPassword
+                        exportPassword = ""
+                        exportPasswordConfirm = ""
+                        showExportPasswordDialog = false
+                        exportBackup.launch("hamrahyar-backup.hyenc")
+                    }
+                ) { Text("ادامه و انتخاب محل ذخیره") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showExportPasswordDialog = false
+                    exportPassword = ""
+                    exportPasswordConfirm = ""
+                }) { Text("انصراف") }
+            }
+        )
+    }
+
+    if (showRestorePasswordDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showRestorePasswordDialog = false
+                pendingRestoreUri = null
+                restorePassword = ""
+            },
+            title = { Text("رمز نسخه پشتیبان") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("اگر فایل با همراه‌یار جدید رمزگذاری شده است، رمز آن را وارد کن. برای نسخه‌های قدیمیِ بدون رمز، این قسمت را خالی بگذار.")
+                    OutlinedTextField(
+                        value = restorePassword,
+                        onValueChange = { restorePassword = it },
+                        label = { Text("رمز عبور (برای نسخه قدیمی خالی بماند)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val uri = pendingRestoreUri
+                    val password = restorePassword.takeIf { it.isNotEmpty() }?.toCharArray()
+                    pendingRestoreUri = null
+                    restorePassword = ""
+                    showRestorePasswordDialog = false
+                    if (uri != null) scope.launch {
+                        try {
+                            runCatching {
+                                withContext(Dispatchers.IO) {
+                                    DatabaseBackup.restore(context, database, uri, password)
+                                }
+                            }
+                                .onSuccess {
+                                    Toast.makeText(context, "بازیابی انجام شد؛ برنامه دوباره باز می‌شود.", Toast.LENGTH_LONG).show()
+                                    (context as? Activity)?.recreate()
+                                }
+                                .onFailure { Toast.makeText(context, "بازیابی انجام نشد: ${it.message}", Toast.LENGTH_LONG).show() }
+                        } finally {
+                            password?.fill('\u0000')
+                        }
+                    }
+                }) { Text("بررسی و بازیابی") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showRestorePasswordDialog = false
+                    pendingRestoreUri = null
+                    restorePassword = ""
+                }) { Text("انصراف") }
+            }
         )
     }
 
