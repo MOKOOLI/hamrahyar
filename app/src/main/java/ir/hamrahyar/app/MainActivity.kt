@@ -883,7 +883,7 @@ private fun LifeHubScreen(
     modifier: Modifier = Modifier,
     onScheduleReminder: (Long, String, Long, String, Int?) -> Unit
 ) {
-    val modules = listOf("اسناد و مدارک", "فهرست خرید", "خانه و خانواده", "خودرو",
+    val modules = listOf("اسناد و مدارک", "خانه و خانواده", "خودرو",
         "سلامت و یادآوری", "کار و تحصیل", "سفر و برنامه‌ریزی", "قبض‌ها و پرداخت‌های دوره‌ای")
     var selectedModule by remember { mutableStateOf(modules.first()) }
     val entries by database.lifeEntryDao().observeModule(selectedModule).collectAsState(initial = emptyList())
