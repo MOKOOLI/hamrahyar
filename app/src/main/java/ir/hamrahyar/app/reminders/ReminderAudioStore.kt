@@ -112,7 +112,7 @@ object ReminderAudioStore {
                 )
             "audio/mp4" -> header.size >= 8 && String(header, 4, 4, Charsets.US_ASCII) == "ftyp"
             "audio/aac" -> header.size >= 2 && header[0] == 0xFF.toByte() &&
-                (header[1].toInt() and 0xF6) == 0xF0
+                ((header[1].toInt() and 0xFF) and 0xF6) == 0xF0
             "audio/wav", "audio/x-wav" -> header.size >= 12 &&
                 String(header, 0, 4, Charsets.US_ASCII) == "RIFF" &&
                 String(header, 8, 4, Charsets.US_ASCII) == "WAVE"
