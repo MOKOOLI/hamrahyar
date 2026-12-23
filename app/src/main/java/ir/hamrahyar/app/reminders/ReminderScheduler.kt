@@ -57,6 +57,8 @@ object ReminderScheduler {
                 firstDueAtMillis, rule, now, anchorDay = anchorDay, anchorMonth = anchorMonth
             )
         }
+        // Remove any stale scheduled occurrence before rebuilding the recurring reminder.
+        WorkManager.getInstance(context).cancelAllWorkByTag("recurring-reminder-$reminderId")
         enqueueRecurringOccurrence(
             context, reminderId, title, nextDue, rule, message, anchorDay, anchorMonth
         )
