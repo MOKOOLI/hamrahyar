@@ -116,7 +116,10 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
                                 TextButton(onClick = {
                                     scope.launch {
                                         runCatching { withContext(Dispatchers.IO) { dao.archive(item.id) } }
-                                            .onSuccess { Toast.makeText(context, "سند بایگانی شد.", Toast.LENGTH_SHORT).show() }
+                                            .onSuccess {
+                                    DocumentExpirationScheduler.cancel(context, item.id)
+                                    Toast.makeText(context, "سند بایگانی شد.", Toast.LENGTH_SHORT).show()
+                                }
                                             .onFailure { Toast.makeText(context, "بایگانی انجام نشد.", Toast.LENGTH_SHORT).show() }
                                     }
                                 }) { Text("بایگانی") }
@@ -183,9 +186,14 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
                     scope.launch {
                         runCatching {
                             withContext(Dispatchers.IO) {
-                                if (old == null) dao.insert(document) else dao.update(document)
+                                val savedId = if (old == null) dao.insert(document) else {
+                                    dao.update(document)
+                                    old.id
+                                }
+                                dao.findById(savedId)
                             }
-                        }.onSuccess {
+                        }.onSuccess { savedDocument ->
+                            savedDocument?.let { DocumentExpirationScheduler.schedule(context, it) }
                             Toast.makeText(context, "اطلاعات سند ذخیره شد.", Toast.LENGTH_SHORT).show()
                             resetForm()
                         }.onFailure { error ->
