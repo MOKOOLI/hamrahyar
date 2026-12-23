@@ -575,6 +575,11 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         }, modifier = Modifier.fillMaxWidth()) {
                             Text("پیش‌شنیدن صدا")
                         }
+                        OutlinedButton(onClick = {
+                            ReminderAudioSettings.previewVibration(context, selectedReminderVibration)
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text("پیش‌نمایش لرزش")
+                        }
                     }
                 },
                 confirmButton = {

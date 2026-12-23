@@ -16,4 +16,13 @@ object ReminderAudioSettings {
  fun soundUri(preset:String):Uri?=when(normalizeSound(preset)){SOUND_RINGTONE->RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);SOUND_ALARM->RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);SOUND_SILENT->null;else->RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)}
  fun vibrationWaveform(preset:String):LongArray?=when(normalizeVibration(preset)){VIBRATION_OFF->null;VIBRATION_SHORT->longArrayOf(0L,140L);VIBRATION_RHYTHMIC->longArrayOf(0L,120L,100L,120L,220L,260L);else->longArrayOf(0L,220L)}
  fun preview(context:Context,preset:String){val uri=soundUri(preset)?:return;runCatching{RingtoneManager.getRingtone(context,uri)?.play()}}
+ fun previewVibration(context:Context,preset:String){
+  val waveform=vibrationWaveform(preset)?:return
+  runCatching {
+   val vibrator=context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+    ?: return@runCatching
+   if(!vibrator.hasVibrator()) return@runCatching
+   vibrator.vibrate(android.os.VibrationEffect.createWaveform(waveform,-1))
+  }
+ }
 }
