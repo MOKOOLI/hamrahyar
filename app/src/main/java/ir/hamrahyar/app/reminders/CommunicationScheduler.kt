@@ -15,7 +15,9 @@ object CommunicationScheduler {
         require(item.channel in ScheduledCommunicationEntity.SUPPORTED_CHANNELS) {
             "روش ارتباط پشتیبانی نمی‌شود."
         }
-        val validationError = CommunicationInputValidator.validate(item)\n        require(validationError == null) { validationError ?: "اطلاعات ارتباط معتبر نیست." }\n        require(item.status == ScheduledCommunicationEntity.STATUS_SCHEDULED) {
+        val validationError = CommunicationInputValidator.validate(item)
+        require(validationError == null) { validationError ?: "اطلاعات ارتباط معتبر نیست." }
+        require(item.status == ScheduledCommunicationEntity.STATUS_SCHEDULED) {
             "فقط ارتباط زمان‌بندی‌شده قابل ثبت در صف است."
         }
         val delay = (item.scheduledAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
