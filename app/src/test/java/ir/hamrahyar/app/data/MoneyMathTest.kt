@@ -38,6 +38,17 @@ class MoneyMathTest {
     }
 
     @Test
+    fun outstandingTotalDoesNotBecomeNegativeForOverpaidObligation() {
+        val obligations = listOf(
+            ObligationEntity(id = 7, title = "تعهد", amountToman = 100L, kind = "بدهی")
+        )
+        val payments = listOf(
+            ObligationPaymentEntity(id = 1, obligationId = 7, amountToman = 120L, paidAtMillis = 1L)
+        )
+        assertEquals(0L, MoneyMath.outstandingTotal(obligations, payments))
+    }
+
+    @Test
     fun outstandingTotalSaturatesOnlyAfterExactAggregate() {
         val obligations = listOf(
             ObligationEntity(id = 1, title = "بدهی اول", amountToman = Long.MAX_VALUE, kind = "بدهی"),
