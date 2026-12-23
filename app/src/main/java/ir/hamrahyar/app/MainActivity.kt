@@ -16,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -88,6 +89,7 @@ import ir.hamrahyar.app.data.ObligationEntity
 import ir.hamrahyar.app.data.LifeEntryEntity
 import ir.hamrahyar.app.data.TaskEntity
 import ir.hamrahyar.app.reminders.ReminderScheduler
+import ir.hamrahyar.app.reminders.ReminderAudioSettings
 import ir.hamrahyar.app.reminders.ScheduledCommunicationsScreen
 import ir.hamrahyar.app.documents.DocumentHubScreen
 import ir.hamrahyar.app.shopping.ShoppingHubScreen
@@ -106,7 +108,9 @@ private data class PendingReminder(
     val title: String,
     val dueAtMillis: Long,
     val message: String,
-    val repeatIntervalDays: Int? = null
+    val repeatIntervalDays: Int? = null,
+    val soundPreset: String = ReminderAudioSettings.SOUND_NOTIFICATION,
+    val vibrationPattern: String = ReminderAudioSettings.VIBRATION_DEFAULT
 )
 
 private fun enqueueReminder(context: Context, reminder: PendingReminder) {
@@ -117,7 +121,8 @@ private fun enqueueReminder(context: Context, reminder: PendingReminder) {
         )
     } else {
         ReminderScheduler.schedule(
-            context, reminder.id, reminder.title, reminder.dueAtMillis, reminder.message
+            context, reminder.id, reminder.title, reminder.dueAtMillis, reminder.message,
+            reminder.soundPreset, reminder.vibrationPattern
         )
     }
 }
@@ -179,6 +184,10 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     var selectedCategory by remember { mutableStateOf("شخصی") }
     var selectedPriority by remember { mutableStateOf(2) }
     var dueAtMillis by remember { mutableStateOf<Long?>(null) }
+    var selectedReminderSound by remember { mutableStateOf(ReminderAudioSettings.SOUND_NOTIFICATION) }
+    var selectedReminderVibration by remember { mutableStateOf(ReminderAudioSettings.VIBRATION_DEFAULT) }
+    var soundMenuExpanded by remember { mutableStateOf(false) }
+    var vibrationMenuExpanded by remember { mutableStateOf(false) }
     var pendingReminder by remember { mutableStateOf<PendingReminder?>(null) }
     var reminderPermissionDenied by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(0) }
@@ -197,9 +206,11 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
         title: String,
         due: Long,
         message: String = "زمان انجام این کار رسیده است.",
-        repeatIntervalDays: Int? = null
+        repeatIntervalDays: Int? = null,
+        soundPreset: String = ReminderAudioSettings.SOUND_NOTIFICATION,
+        vibrationPattern: String = ReminderAudioSettings.VIBRATION_DEFAULT
     ) {
-        val reminder = PendingReminder(taskId, title, due, message, repeatIntervalDays)
+        val reminder = PendingReminder(taskId, title, due, message, repeatIntervalDays, soundPreset, vibrationPattern)
         // Persist the WorkManager schedule even if Android notification permission is denied.
         // Recurring work can then keep its calendar cadence and start notifying if permission
         // is granted later, instead of silently losing the schedule at creation time.
@@ -274,6 +285,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         selectedCategory = "شخصی"
                         selectedPriority = 2
                         dueAtMillis = null
+                        selectedReminderSound = ReminderAudioSettings.SOUND_NOTIFICATION
+                        selectedReminderVibration = ReminderAudioSettings.VIBRATION_DEFAULT
                         showAddDialog = true
                     },
                     shape = RoundedCornerShape(18.dp),
@@ -457,6 +470,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                 selectedCategory = task.category
                                 selectedPriority = task.priority
                                 dueAtMillis = task.dueAtMillis
+                                selectedReminderSound = ReminderAudioSettings.normalizeSound(task.reminderSound)
+                                selectedReminderVibration = ReminderAudioSettings.normalizeVibration(task.reminderVibration)
                                 showAddDialog = true
                             }, onToggle = {
                                 scope.launch(Dispatchers.IO) {
@@ -464,7 +479,9 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                 }
                                 if (!task.isDone) ReminderScheduler.cancel(context, task.id)
                                 else task.dueAtMillis?.let {
-                                    scheduleReminder(task.id, task.title, it)
+                                    scheduleReminder(task.id, task.title, it,
+                                        soundPreset = task.reminderSound,
+                                        vibrationPattern = task.reminderVibration)
                                 }
                             }, onDelete = {
                                 scope.launch(Dispatchers.IO) {
@@ -491,7 +508,10 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 },
                 title = { Text(if (editingTask == null) "ثبت کار جدید" else "ویرایش کار") },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         OutlinedTextField(
                             value = newTitle,
                             onValueChange = { newTitle = it },
@@ -522,6 +542,39 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                             Text(dueAtMillis?.let { "ساعت یادآوری: ${formatPersianTime(it)}" }
                                 ?: "ابتدا تاریخ را انتخاب کن")
                         }
+                        Text("تنظیمات هشدار", style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary)
+                        Box {
+                            OutlinedButton(onClick = { soundMenuExpanded = true },
+                                modifier = Modifier.fillMaxWidth()) {
+                                Text("صدای یادآور: ${ReminderAudioSettings.soundLabel(selectedReminderSound)}")
+                            }
+                            DropdownMenu(expanded = soundMenuExpanded,
+                                onDismissRequest = { soundMenuExpanded = false }) {
+                                ReminderAudioSettings.soundOptions.forEach { option ->
+                                    DropdownMenuItem(text = { Text(option.second) },
+                                        onClick = { selectedReminderSound = option.first; soundMenuExpanded = false })
+                                }
+                            }
+                        }
+                        Box {
+                            OutlinedButton(onClick = { vibrationMenuExpanded = true },
+                                modifier = Modifier.fillMaxWidth()) {
+                                Text("لرزش: ${ReminderAudioSettings.vibrationLabel(selectedReminderVibration)}")
+                            }
+                            DropdownMenu(expanded = vibrationMenuExpanded,
+                                onDismissRequest = { vibrationMenuExpanded = false }) {
+                                ReminderAudioSettings.vibrationOptions.forEach { option ->
+                                    DropdownMenuItem(text = { Text(option.second) },
+                                        onClick = { selectedReminderVibration = option.first; vibrationMenuExpanded = false })
+                                }
+                            }
+                        }
+                        OutlinedButton(onClick = {
+                            ReminderAudioSettings.preview(context, selectedReminderSound)
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text("پیش‌شنیدن صدا")
+                        }
                     }
                 },
                 confirmButton = {
@@ -530,23 +583,28 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         val category = selectedCategory
                         val priority = selectedPriority
                         val due = dueAtMillis
+                        val sound = selectedReminderSound
+                        val vibration = selectedReminderVibration
                         val existing = editingTask
                         scope.launch {
                             val id = withContext(Dispatchers.IO) {
                                 if (existing == null) {
                                     database.taskDao().insert(
                                         TaskEntity(title = title, category = category,
-                                            priority = priority, dueAtMillis = due)
+                                            priority = priority, dueAtMillis = due,
+                                            reminderSound = sound, reminderVibration = vibration)
                                     )
                                 } else {
                                     database.taskDao().update(
                                         existing.copy(title = title, category = category,
-                                            priority = priority, dueAtMillis = due)
+                                            priority = priority, dueAtMillis = due,
+                                            reminderSound = sound, reminderVibration = vibration)
                                     )
                                     existing.id
                                 }
                             }
-                            if (due != null) scheduleReminder(id, title, due)
+                            if (due != null) scheduleReminder(id, title, due,
+                                soundPreset = sound, vibrationPattern = vibration)
                             else ReminderScheduler.cancel(context, id)
                         }
                         editingTask = null
@@ -554,6 +612,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         selectedCategory = "شخصی"
                         selectedPriority = 2
                         dueAtMillis = null
+                        selectedReminderSound = ReminderAudioSettings.SOUND_NOTIFICATION
+                        selectedReminderVibration = ReminderAudioSettings.VIBRATION_DEFAULT
                         showAddDialog = false
                     }) { Text(if (editingTask == null) "ثبت کار" else "ذخیره تغییرات") }
                 },

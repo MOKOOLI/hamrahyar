@@ -19,11 +19,15 @@ class ReminderActionReceiver : BroadcastReceiver() {
         val message = intent.getStringExtra(ReminderWorker.KEY_MESSAGE)
             ?.takeIf { it.isNotBlank() } ?: "زمان انجام یادآوری ثبت‌شده رسیده است."
         val notificationId = intent.getIntExtra(ReminderWorker.KEY_NOTIFICATION_ID, 0)
+        val soundPreset = ReminderAudioSettings.normalizeSound(intent.getStringExtra(ReminderWorker.KEY_SOUND_PRESET))
+        val vibrationPattern = ReminderAudioSettings.normalizeVibration(intent.getStringExtra(ReminderWorker.KEY_VIBRATION_PATTERN))
 
         val input = Data.Builder()
             .putString(ReminderWorker.KEY_TITLE, title)
             .putString(ReminderWorker.KEY_MESSAGE, message)
             .putInt(ReminderWorker.KEY_NOTIFICATION_ID, notificationId)
+            .putString(ReminderWorker.KEY_SOUND_PRESET, soundPreset)
+            .putString(ReminderWorker.KEY_VIBRATION_PATTERN, vibrationPattern)
             .build()
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInputData(input)

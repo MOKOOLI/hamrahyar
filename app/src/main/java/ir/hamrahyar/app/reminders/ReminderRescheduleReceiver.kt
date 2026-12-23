@@ -33,7 +33,11 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                 val database = HamrahYarDatabase.getInstance(appContext)
                 database.taskDao().getPendingReminders().forEach { task ->
                     val dueAt = task.dueAtMillis ?: return@forEach
-                    ReminderScheduler.schedule(appContext, task.id, task.title, dueAt)
+                    ReminderScheduler.schedule(
+                        appContext, task.id, task.title, dueAt,
+                        soundPreset = task.reminderSound,
+                        vibrationPattern = task.reminderVibration
+                    )
                 }
                 database.documentDao().getActiveWithExpiration().forEach { document ->
                     runCatching { DocumentExpirationScheduler.schedule(appContext, document) }

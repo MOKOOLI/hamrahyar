@@ -17,13 +17,17 @@ object ReminderScheduler {
         taskId: Long,
         title: String,
         dueAtMillis: Long,
-        message: String = "زمان انجام این کار رسیده است."
+        message: String = "زمان انجام این کار رسیده است.",
+        soundPreset: String = ReminderAudioSettings.SOUND_NOTIFICATION,
+        vibrationPattern: String = ReminderAudioSettings.VIBRATION_DEFAULT
     ) {
         val delay = (dueAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
         val data = Data.Builder()
             .putString(ReminderWorker.KEY_TITLE, title)
             .putString(ReminderWorker.KEY_MESSAGE, message)
             .putInt(ReminderWorker.KEY_NOTIFICATION_ID, (taskId % Int.MAX_VALUE).toInt())
+            .putString(ReminderWorker.KEY_SOUND_PRESET, ReminderAudioSettings.normalizeSound(soundPreset))
+            .putString(ReminderWorker.KEY_VIBRATION_PATTERN, ReminderAudioSettings.normalizeVibration(vibrationPattern))
             .build()
 
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()

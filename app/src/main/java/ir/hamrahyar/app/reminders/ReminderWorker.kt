@@ -40,7 +40,10 @@ class ReminderWorker(
             )
         }
 
-        createChannel()
+        val soundPreset = ReminderAudioSettings.normalizeSound(inputData.getString(KEY_SOUND_PRESET))
+        val vibrationPattern = ReminderAudioSettings.normalizeVibration(inputData.getString(KEY_VIBRATION_PATTERN))
+        val channelId = ReminderAudioSettings.channelId(soundPreset, vibrationPattern)
+        createChannel(channelId, soundPreset, vibrationPattern)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(
                 applicationContext,
@@ -55,6 +58,8 @@ class ReminderWorker(
                 putExtra(KEY_TITLE, title)
                 putExtra(KEY_MESSAGE, message)
                 putExtra(KEY_NOTIFICATION_ID, notificationId)
+                putExtra(KEY_SOUND_PRESET, soundPreset)
+                putExtra(KEY_VIBRATION_PATTERN, vibrationPattern)
             }
             val snoozePendingIntent = android.app.PendingIntent.getBroadcast(
                 applicationContext,
@@ -62,7 +67,7 @@ class ReminderWorker(
                 snoozeIntent,
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
             )
-            val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+            val notification = NotificationCompat.Builder(applicationContext, channelId)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(title)
                 .setContentText(message)
@@ -78,13 +83,25 @@ class ReminderWorker(
         }
     }
 
-    private fun createChannel() {
+    private fun createChannel(channelId: String, soundPreset: String, vibrationPattern: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
-                CHANNEL_ID,
-                "یادآوری‌ها",
+                channelId,
+                "یادآوری‌ها · ${ReminderAudioSettings.soundLabel(soundPreset)}",
                 NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = "یادآوری کارهای ثبت‌شده در همراه‌یار" }
+            ).apply {
+                description = "تنظیم صدای اختصاصی یادآورهای همراه‌یار"
+                setSound(
+                    ReminderAudioSettings.soundUri(soundPreset),
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                val pattern = ReminderAudioSettings.vibrationWaveform(vibrationPattern)
+                enableVibration(pattern != null)
+                if (pattern != null) setVibrationPattern(pattern)
+            }
             applicationContext.getSystemService(NotificationManager::class.java)
                 .createNotificationChannel(channel)
         }
@@ -92,6 +109,8 @@ class ReminderWorker(
 
     companion object {
         const val CHANNEL_ID = "hamrahyar_reminders"
+        const val KEY_SOUND_PRESET = "sound_preset"
+        const val KEY_VIBRATION_PATTERN = "vibration_pattern"
         const val KEY_TITLE = "title"
         const val KEY_MESSAGE = "message"
         const val KEY_NOTIFICATION_ID = "notification_id"

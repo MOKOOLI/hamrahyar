@@ -11,5 +11,7 @@ data class TaskEntity(
     val category: String = "شخصی",
     val priority: Int = 2,
     val dueAtMillis: Long? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val reminderSound: String = "notification",
+    val reminderVibration: String = "default"
 )
