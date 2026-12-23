@@ -84,7 +84,7 @@ jobs:
       - name: آزمون پایگاه داده روی شبیه‌ساز
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_2
@@ -93,12 +93,16 @@ jobs:
           disable-linux-hw-accel: true
           script: |
             set +e
+            mkdir -p app/build/diagnostics
+            adb logcat -b all -v threadtime > app/build/diagnostics/emulator-logcat-live.txt 2>&1 &
+            logcat_pid=$!
             gradle :app:connectedDebugAndroidTest --no-daemon
             test_status=$?
-            mkdir -p app/build/diagnostics
             adb devices -l > app/build/diagnostics/adb-devices.txt 2>&1 || true
-            adb logcat -b all -d -v threadtime > app/build/diagnostics/emulator-logcat.txt 2>&1 || true
+            adb logcat -b all -d -v threadtime > app/build/diagnostics/emulator-logcat-final.txt 2>&1 || true
             adb shell getprop > app/build/diagnostics/emulator-properties.txt 2>&1 || true
+            kill "$logcat_pid" >/dev/null 2>&1 || true
+            wait "$logcat_pid" 2>/dev/null || true
             exit "$test_status"
 
       - name: نگهداری گزارش و لاگ آزمون‌های دستگاه
