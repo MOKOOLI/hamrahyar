@@ -136,7 +136,7 @@ object DocumentAttachmentStore {
     internal fun isSafeStoredFileName(name: String): Boolean =
         name.matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(pdf|jpg|png|webp)"))
 
-    private fun hasExpectedSignature(file: File, mime: String): Boolean {
+    internal fun hasExpectedSignature(file: File, mime: String): Boolean {
         // Reuse the short-read-safe header reader used by backup validation.
         val header = FileInputStream(file).use { BackupArchiveCodec.readHeader(it, 12) }
         return when (mime) {

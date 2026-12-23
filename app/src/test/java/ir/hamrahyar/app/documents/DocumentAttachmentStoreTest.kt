@@ -42,4 +42,39 @@ class DocumentAttachmentStoreTest {
         assertEquals(listOf("123e4567-e89b-12d3-a456-426614174001.png"), orphans)
     }
 
+    @Test
+    fun acceptsMatchingPdfJpegPngAndWebpSignatures() {
+        assertTrue(signatureResult("%PDF-1.7".toByteArray(Charsets.US_ASCII), "application/pdf"))
+        assertTrue(signatureResult(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0x00), "image/jpeg"))
+        assertTrue(signatureResult(
+            byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A),
+            "image/png"
+        ))
+        assertTrue(signatureResult(
+            "RIFF".toByteArray(Charsets.US_ASCII) + byteArrayOf(0, 0, 0, 0) +
+                "WEBP".toByteArray(Charsets.US_ASCII),
+            "image/webp"
+        ))
+    }
+
+    @Test
+    fun rejectsMismatchedAndTruncatedSignatures() {
+        assertFalse(signatureResult("%PD".toByteArray(Charsets.US_ASCII), "application/pdf"))
+        assertFalse(signatureResult(byteArrayOf(0xFF.toByte(), 0xD8.toByte()), "image/jpeg"))
+        assertFalse(signatureResult(byteArrayOf(0x89.toByte(), 0x50, 0x4E), "image/png"))
+        assertFalse(signatureResult("RIFF0000WEB".toByteArray(Charsets.US_ASCII), "image/webp"))
+        assertFalse(signatureResult("%PDF-1.7".toByteArray(Charsets.US_ASCII), "image/png"))
+        assertFalse(signatureResult(byteArrayOf(1, 2, 3, 4), "application/pdf"))
+    }
+
+    private fun signatureResult(bytes: ByteArray, mime: String): Boolean {
+        val file = java.io.File.createTempFile("hamrahyar-signature-", ".bin")
+        return try {
+            file.writeBytes(bytes)
+            DocumentAttachmentStore.hasExpectedSignature(file, mime)
+        } finally {
+            file.delete()
+        }
+    }
+
 }
