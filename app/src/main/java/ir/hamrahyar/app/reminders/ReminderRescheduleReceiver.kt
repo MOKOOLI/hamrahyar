@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import ir.hamrahyar.app.data.HamrahYarDatabase
-import ir.hamrahyar.app.reminders.ReminderType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,7 +44,7 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                             ReminderType.fromKey(entry.reminderType).notificationMessage
                         )
                     } else {
-                        ReminderScheduler.schedule(appContext, reminderId, entry.title, dueAt, ReminderType.fromKey(entry.reminderType).notificationMessage)
+                        ReminderScheduler.schedule(\n                            appContext, reminderId, entry.title, dueAt,\n                            ReminderType.fromKey(entry.reminderType).notificationMessage\n                        )
                     }
                 }
             } catch (error: Exception) {
