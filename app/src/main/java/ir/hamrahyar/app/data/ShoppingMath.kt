@@ -23,6 +23,25 @@ object ShoppingMath {
         return sum.coerceAtMost(max).toLong()
     }
 
+    /**
+     * Returns an exact total only when every included line and the aggregate fit in Long.
+     * Null means the data is incomplete/invalid or the amount cannot be represented safely.
+     */
+    fun totalOrNull(items: Iterable<ShoppingItemEntity>, purchasedOnly: Boolean = false): Long? {
+        var sum = BigInteger.ZERO
+        for (item in items) {
+            if (purchasedOnly && !item.isPurchased) continue
+            val quantity = item.quantity
+            val price = item.unitPriceToman ?: return null
+            if (quantity <= 0L || price <= 0L) return null
+            val line = BigInteger.valueOf(quantity).multiply(BigInteger.valueOf(price))
+            if (line > max) return null
+            sum = sum.add(line)
+            if (sum > max) return null
+        }
+        return sum.toLong()
+    }
+
     fun remainingCount(items: Iterable<ShoppingItemEntity>): Int =
         items.count { !it.isPurchased }
 

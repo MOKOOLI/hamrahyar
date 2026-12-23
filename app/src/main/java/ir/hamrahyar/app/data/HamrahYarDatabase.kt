@@ -31,7 +31,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
         if (purchased.isEmpty() || purchased.any { it.quantity <= 0L || it.unitPriceToman == null || it.unitPriceToman <= 0L }) {
             return@withTransaction false
         }
-        val total = ShoppingMath.total(purchased)
+        val total = ShoppingMath.totalOrNull(purchased) ?: return@withTransaction false
         if (total <= 0L) return@withTransaction false
         val expenseId = expenseDao().insert(
             ExpenseEntity(

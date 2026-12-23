@@ -86,7 +86,10 @@ fun ShoppingHubScreen(
     val shoppingItems by itemsFlow.collectAsState(initial = emptyList())
     val total = ShoppingMath.total(shoppingItems)
     val purchasedTotal = ShoppingMath.total(shoppingItems, purchasedOnly = true)
+    val purchasedTotalExact = ShoppingMath.totalOrNull(shoppingItems, purchasedOnly = true)
+    val hasPurchasedItems = shoppingItems.any { it.isPurchased }
     val unpricedPurchasedCount = ShoppingMath.unpricedPurchasedCount(shoppingItems)
+    val purchasedTotalOverflow = hasPurchasedItems && unpricedPurchasedCount == 0 && purchasedTotalExact == null
     val visibleItems = ShoppingFilter.sort(ShoppingFilter.filter(shoppingItems, itemSearchQuery), sortOrder)
     LaunchedEffect(selectedListId) { itemSearchQuery = "" }
 
@@ -191,7 +194,16 @@ fun ShoppingHubScreen(
                         }
                     }
                 } else {
-                    SummaryValue("خریداری‌شده", purchasedTotal, Modifier.weight(1f))
+                    if (purchasedTotalOverflow) {
+                        Card(Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("خریداری‌شده", style = MaterialTheme.typography.labelSmall)
+                                Text("بیش از سقف قابل ثبت", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    } else {
+                        SummaryValue("خریداری‌شده", purchasedTotal, Modifier.weight(1f))
+                    }
                 }
             }
             if (!showTemplates && unpricedPurchasedCount > 0) {
@@ -201,7 +213,14 @@ fun ShoppingHubScreen(
                     style = MaterialTheme.typography.bodySmall
                 )
             }
-            if (!showTemplates && purchasedTotal > 0L && unpricedPurchasedCount == 0 && selectedList.financialExpenseId == null) {
+            if (!showTemplates && purchasedTotalOverflow) {
+                Text(
+                    "مبلغ خرید از ظرفیت عددی قابل ثبت بیشتر است؛ مقدار یا قیمت اقلام را بررسی و اصلاح کن.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            if (!showTemplates && purchasedTotalExact != null && purchasedTotalExact > 0L && unpricedPurchasedCount == 0 && selectedList.financialExpenseId == null) {
                 OutlinedButton(onClick = {
                     scope.launch(Dispatchers.IO) {
                         val saved = database.recordShoppingExpense(selectedList.id)

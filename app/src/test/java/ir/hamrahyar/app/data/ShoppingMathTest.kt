@@ -1,6 +1,7 @@
 package ir.hamrahyar.app.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ShoppingMathTest {
@@ -30,6 +31,29 @@ class ShoppingMathTest {
         assertEquals(55_000L, ShoppingMath.total(items))
         assertEquals(20_000L, ShoppingMath.total(items, purchasedOnly = true))
         assertEquals(1, ShoppingMath.remainingCount(items))
+    }
+
+    @Test
+    fun exactTotalRejectsIncompleteAndOverflowingAmounts() {
+        assertEquals(
+            30_000L,
+            ShoppingMath.totalOrNull(
+                listOf(item(quantity = 2, price = 15_000, purchased = true)),
+                purchasedOnly = true
+            )
+        )
+        assertNull(
+            ShoppingMath.totalOrNull(
+                listOf(item(quantity = Long.MAX_VALUE, price = 2, purchased = true)),
+                purchasedOnly = true
+            )
+        )
+        assertNull(
+            ShoppingMath.totalOrNull(
+                listOf(item(quantity = 1, price = null, purchased = true)),
+                purchasedOnly = true
+            )
+        )
     }
 
     @Test

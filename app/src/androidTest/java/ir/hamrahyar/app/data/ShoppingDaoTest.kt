@@ -139,6 +139,32 @@ class ShoppingDaoTest {
     }
 
     @Test
+    fun overflowingPurchasedTotalCannotCreateFinanceExpense() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "shopping-overflow-" + UUID.randomUUID() + ".db"
+        val database = Room.databaseBuilder(context, HamrahYarDatabase::class.java, name).build()
+        try {
+            val listId = database.shoppingDao().insertList(ShoppingListEntity(name = "خرید با مبلغ بیش از ظرفیت"))
+            database.shoppingDao().insertItem(
+                ShoppingItemEntity(
+                    listId = listId,
+                    name = "قلم با مقدار بسیار زیاد",
+                    quantity = Long.MAX_VALUE,
+                    unitPriceToman = 2L,
+                    isPurchased = true
+                )
+            )
+
+            assertFalse("مبلغ سرریز شده نباید به‌صورت عدد محدود ثبت شود", database.recordShoppingExpense(listId))
+            assertEquals(0L, database.expenseDao().observeTotalExpensesToman().first())
+            assertEquals(null, database.shoppingDao().findList(listId)?.financialExpenseId)
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+        }
+    }
+
+    @Test
     fun partiallyPricedPurchasedItemsCannotCreateUnderstatedExpense() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val name = "shopping-partial-price-" + UUID.randomUUID() + ".db"
