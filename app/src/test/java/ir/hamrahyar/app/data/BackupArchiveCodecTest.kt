@@ -39,6 +39,40 @@ class BackupArchiveCodecTest {
     }
 
     @Test
+    fun roundTripSupportsDatabaseWithoutAttachments() = withTempDirectory { root ->
+        val database = File(root, "source.db").apply { writeText("sqlite-room-fixture") }
+        val attachments = File(root, "attachments").apply { mkdirs() }
+        val archive = File(root, "empty-attachments.hybackup")
+
+        BackupArchiveCodec.write(database, attachments, emptyList(), archive)
+        val extracted = BackupArchiveCodec.extract(archive, File(root, "restore"))
+
+        assertEquals(database.readBytes().toList(), extracted.databaseFile.readBytes().toList())
+        assertTrue(extracted.attachments.isEmpty())
+        assertTrue(extracted.attachmentDirectory.isDirectory)
+        assertTrue(extracted.attachmentDirectory.listFiles().isNullOrEmpty())
+    }
+
+    @Test
+    fun rejectsMalformedUuidNameBeforeWritingArchive() = withTempDirectory { root ->
+        val database = File(root, "source.db").apply { writeText("sqlite-room-fixture") }
+        val attachments = File(root, "attachments").apply { mkdirs() }
+        val invalid = BackupArchiveCodec.AttachmentRecord(
+            storedFileName = "------------------------------------.pdf",
+            mimeType = "application/pdf",
+            sizeBytes = 8L,
+            sha256 = "%PDF-1.7".toByteArray().sha256()
+        )
+        File(attachments, invalid.storedFileName).writeText("%PDF-1.7")
+        val archive = File(root, "invalid-name.hybackup")
+
+        val result = runCatching { BackupArchiveCodec.write(database, attachments, listOf(invalid), archive) }
+
+        assertTrue(result.isFailure)
+        assertFalse(archive.exists())
+    }
+
+    @Test
     fun rejectsAttachmentWithTamperedBytesAndCleansStaging() = withTempDirectory { root ->
         val databaseBytes = "database-fixture".toByteArray()
         val attachmentBytes = "%PDF-1.7\noriginal".toByteArray()
