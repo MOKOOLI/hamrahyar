@@ -906,12 +906,12 @@ private fun LifeHubScreen(
         Text("اطلاعات این بخش روی همین دستگاه نگهداری می‌شود.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         Text(
-            "توجه: نسخه پشتیبان فعلی فقط دیتابیس را ذخیره می‌کند؛ فایل‌های ضمیمه اسناد در آن نیستند و این فایل رمزگذاری نشده است.",
+            "نسخه پشتیبان شامل دیتابیس و پیوست‌های اسناد است؛ فایل رمزگذاری نشده و باید در محل امن نگهداری شود.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { exportBackup.launch("hamrahyar-backup.db") }) { Text("پشتیبان‌گیری") }
+            OutlinedButton(onClick = { exportBackup.launch("hamrahyar-backup.hybackup") }) { Text("پشتیبان‌گیری") }
             OutlinedButton(onClick = { showRestoreWarning = true }) {
                 Text("بازیابی اطلاعات")
             }
@@ -985,7 +985,7 @@ private fun LifeHubScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showRestoreWarning = false
-                    importBackup.launch(arrayOf("application/octet-stream", "application/vnd.sqlite3", "*/*"))
+                    importBackup.launch(arrayOf("application/octet-stream", "application/zip", "application/vnd.sqlite3", "*/*"))
                 }) { Text("انتخاب فایل پشتیبان") }
             },
             dismissButton = { TextButton(onClick = { showRestoreWarning = false }) { Text("انصراف") } }
