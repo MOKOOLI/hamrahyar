@@ -91,9 +91,9 @@ internal object BackupArchiveRestoreTransaction {
                     move = move,
                     delete = delete
                 )
-                require(delete(rollbackDirectory) || !rollbackDirectory.exists()) {
-                    "پاک‌سازی نسخه اضطراری پس از بازگردانی ناموفق بود."
-                }
+                // The original files are already restored. A failed cleanup may leave
+                // an empty rollback directory, but must not misreport data rollback as failed.
+                delete(rollbackDirectory)
             } catch (rollbackFailure: Exception) {
                 throw RollbackFailedException(rollbackDirectory, replaceFailure).also {
                     it.addSuppressed(rollbackFailure)
