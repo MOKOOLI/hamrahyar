@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ir.hamrahyar.app.calendar.PersianDateFormatter
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import ir.hamrahyar.app.data.VehicleEntity
 import ir.hamrahyar.app.data.VehicleMaintenanceEntity
@@ -121,8 +122,7 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
                             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                                 Text("${entry.odometerKm.toPersianDigits()} کیلومتر")
                                 if (entry.note.isNotBlank()) Text(entry.note, style = MaterialTheme.typography.bodySmall)
-                                Text(java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale.ROOT)
-                                    .format(java.util.Date(entry.recordedAtMillis)),
+                                Text(PersianDateFormatter.format(entry.recordedAtMillis),
                                     style = MaterialTheme.typography.labelSmall)
                             }
                         }
