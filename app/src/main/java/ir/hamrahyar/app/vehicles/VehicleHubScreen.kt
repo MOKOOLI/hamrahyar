@@ -142,7 +142,7 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
                     item { Text("سرویس‌ها و تعمیرات", style = MaterialTheme.typography.titleMedium) }
                     if (maintenance.isEmpty()) item { Text("هنوز سرویس یا تعمیری ثبت نشده است.") }
                     items(maintenance, key = { "service-${it.id}" }) { item ->
-                        MaintenanceCard(item = item, onRecordExpense = {
+                        MaintenanceCard(item = item, currentOdometerKm = selected.currentOdometerKm, onRecordExpense = {
                             scope.launch {
                                 operationBusy = true
                                 operationMessage = null
@@ -293,14 +293,23 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
 }
 
 @Composable
-private fun MaintenanceCard(item: VehicleMaintenanceEntity, onRecordExpense: () -> Unit, busy: Boolean) {
+private fun MaintenanceCard(item: VehicleMaintenanceEntity, currentOdometerKm: Long, onRecordExpense: () -> Unit, busy: Boolean) {
     Card(shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleSmall)
             Text(item.category, style = MaterialTheme.typography.bodySmall)
             item.odometerKm?.let { Text("کارکرد هنگام انجام: ${it.toPersianDigits()} کیلومتر", style = MaterialTheme.typography.bodySmall) }
             item.amountToman?.let { Text("هزینه: ${it.toPersianDigits()} تومان", style = MaterialTheme.typography.bodySmall) }
-            if (item.dueOdometerKm != null) Text("موعد بعدی: ${item.dueOdometerKm.toPersianDigits()} کیلومتر", style = MaterialTheme.typography.bodySmall)
+            item.dueOdometerKm?.let { dueKm ->
+                val dueStatus = VehicleMaintenanceStatus.evaluate(currentOdometerKm, dueKm)
+                if (dueStatus.isDue) {
+                    Text("موعد سرویس فرا رسیده یا گذشته است.", color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Text("موعد بعدی: ${dueKm.toPersianDigits()} کیلومتر — ${dueStatus.remainingKm?.toPersianDigits()} کیلومتر باقی‌مانده",
+                        color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (item.notes.isNotBlank()) Text(item.notes, style = MaterialTheme.typography.bodySmall)
             if (item.amountToman != null && item.amountToman > 0L) {
                 TextButton(enabled = item.financialExpenseId == null && !busy, onClick = onRecordExpense) {
