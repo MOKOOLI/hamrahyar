@@ -68,7 +68,7 @@ class DatabaseFileRestoreTest {
                     moves++
                     if (moves == 2) throw IOException("simulated sidecar move failure")
                     Files.move(source.toPath(), destination.toPath())
-                }
+                })
             }.exceptionOrNull()
 
             assertTrue(failure is IOException)
@@ -91,7 +91,7 @@ class DatabaseFileRestoreTest {
                     Files.move(source.toPath(), destination.toPath())
                     moves++
                     if (moves == 1) throw IOException("simulated post-rename failure")
-                }
+                })
             }.exceptionOrNull()
 
             assertTrue(failure is IOException)
