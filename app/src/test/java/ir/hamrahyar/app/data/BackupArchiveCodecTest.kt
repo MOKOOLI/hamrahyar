@@ -88,6 +88,40 @@ class BackupArchiveCodecTest {
     }
 
     @Test
+    fun boundedManifestReadMakesProgressAfterZeroLengthBulkRead() {
+        val bytes = byteArrayOf(4, 5, 6)
+        val input = object : java.io.ByteArrayInputStream(bytes) {
+            private var returnZero = true
+
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (returnZero) {
+                    returnZero = false
+                    return 0
+                }
+                return super.read(buffer, offset, length)
+            }
+        }
+
+        assertTrue(bytes.contentEquals(BackupArchiveCodec.readBounded(input, bytes.size)))
+    }
+
+    @Test
+    fun boundedManifestReadRejectsOverflowAtExactLimit() {
+        val failure = runCatching {
+            BackupArchiveCodec.readBounded(ByteArrayInputStream(byteArrayOf(1, 2)), 1)
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
+    }
+
+    @Test
+    fun boundedManifestReadAcceptsEmptyInputAtZeroLimit() {
+        assertTrue(
+            BackupArchiveCodec.readBounded(ByteArrayInputStream(byteArrayOf()), 0).isEmpty()
+        )
+    }
+
+    @Test
     fun rejectsPathTraversalInManifestBeforeWritingFiles() = withTempDirectory { root ->
         val databaseBytes = "database-fixture".toByteArray()
         val properties = Properties().apply {

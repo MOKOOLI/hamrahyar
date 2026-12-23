@@ -258,13 +258,26 @@ internal object BackupArchiveCodec {
         return child
     }
 
-    private fun readBounded(input: java.io.InputStream, maxBytes: Int): ByteArray {
+    internal fun readBounded(input: java.io.InputStream, maxBytes: Int): ByteArray {
+        require(maxBytes >= 0) { "سقف اندازه فهرست پشتیبان معتبر نیست." }
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(4096)
         while (true) {
             val count = input.read(buffer)
             if (count < 0) break
-            require(output.size() + count <= maxBytes) { "فهرست پشتیبان بیش از حد بزرگ است." }
+            if (count == 0) {
+                // A zero-length bulk read must not leave archive parsing in a busy loop.
+                val single = input.read()
+                if (single < 0) break
+                require(output.size() < maxBytes) {
+                    "فهرست پشتیبان بیش از حد بزرگ است."
+                }
+                output.write(single)
+                continue
+            }
+            require(count <= maxBytes - output.size()) {
+                "فهرست پشتیبان بیش از حد بزرگ است."
+            }
             output.write(buffer, 0, count)
         }
         return output.toByteArray()
