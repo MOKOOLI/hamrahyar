@@ -76,9 +76,14 @@ object DatabaseBackup {
                 output.fd.sync()
             }
 
-            File(target.path + "-wal").delete()
-            File(target.path + "-shm").delete()
-            File(target.path + "-journal").delete()
+            // Never replace the main database while an old SQLite sidecar remains.
+            // A failed delete must abort before the staged file can become live.
+            listOf("-wal", "-shm", "-journal").forEach { suffix ->
+                val sidecar = File(target.path + suffix)
+                require(!sidecar.exists() || sidecar.delete()) {
+                    "پاک‌سازی فایل موقت پایگاه داده ناموفق بود؛ بازیابی متوقف شد و دیتابیس فعلی حفظ شد."
+                }
+            }
             try {
                 try {
                     Files.move(
