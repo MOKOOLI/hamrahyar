@@ -28,7 +28,7 @@ class ReminderWorker(
         // a denied permission must not silently break the user's recurring schedule.
         val soundPreset = ReminderAudioSettings.normalizeSound(inputData.getString(KEY_SOUND_PRESET))
         val vibrationPattern = ReminderAudioSettings.normalizeVibration(inputData.getString(KEY_VIBRATION_PATTERN))
-        val customSoundUri = inputData.getString(KEY_CUSTOM_SOUND_URI)?.takeIf { ReminderAudioSettings.isCustomSoundAvailable(applicationContext,it) }
+        val customSoundUri = inputData.getString(KEY_CUSTOM_SOUND_URI)
         val effectiveSoundPreset = if (soundPreset == ReminderAudioSettings.SOUND_CUSTOM && customSoundUri == null) ReminderAudioSettings.SOUND_NOTIFICATION else soundPreset
         val repeatRule = PersianRepeatRule.fromKey(inputData.getString(ReminderScheduler.KEY_REPEAT_RULE))
         val reminderId = inputData.getLong(ReminderScheduler.KEY_REMINDER_ID, -1L)
@@ -40,7 +40,7 @@ class ReminderWorker(
         ) {
             ReminderScheduler.scheduleNextRecurring(
                 applicationContext, reminderId, title, currentDue, repeatRule, message,
-                anchorDay, anchorMonth, effectiveSoundPreset, vibrationPattern, customSoundUri
+                anchorDay, anchorMonth, soundPreset, vibrationPattern, customSoundUri
             )
         }
 
