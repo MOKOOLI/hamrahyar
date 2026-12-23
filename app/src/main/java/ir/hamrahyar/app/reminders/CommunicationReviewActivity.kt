@@ -46,6 +46,7 @@ class CommunicationReviewActivity : ComponentActivity() {
             finish()
             return
         }
+
         lifecycleScope.launch {
             item = withContext(Dispatchers.IO) {
                 HamrahYarDatabase.getInstance(applicationContext)
@@ -58,43 +59,48 @@ class CommunicationReviewActivity : ComponentActivity() {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme {
                     Surface(modifier = Modifier.fillMaxSize()) {
-                    val current = item
-                    Column(
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text("بازبینی ارتباط", style = MaterialTheme.typography.headlineSmall)
-                        Spacer(Modifier.height(16.dp))
-                        if (current == null) {
-                            Text(error ?: "در حال دریافت اطلاعات…")
-                        } else {
-                            Text("مخاطب: ${current.recipientName}")
-                            Text("مقصد: ${current.destination}")
-                            Text("روش: ${channelLabel(current.channel)}")
-                            if (current.subject.isNotBlank()) Text("موضوع: ${current.subject}")
-                            if (current.body.isNotBlank()) {
-                                Spacer(Modifier.height(8.dp))
-                                Text("متن آماده:")
-                                Text(current.body)
-                            }
-                            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                            Spacer(Modifier.height(20.dp))
-                            if (current.status == ScheduledCommunicationEntity.STATUS_DUE ||
-                                current.status == ScheduledCommunicationEntity.STATUS_OPENED
-                            ) {
-                                Button(onClick = { openTarget(current) }) {
-                                    Text("بازکردن برنامه و ادامه توسط من")
-                                }
+                        val current = item
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(24.dp),
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text("بازبینی ارتباط", style = MaterialTheme.typography.headlineSmall)
+                            Spacer(Modifier.height(16.dp))
+                            if (current == null) {
+                                Text(error ?: "در حال دریافت اطلاعات…")
                             } else {
-                                Text("این یادآوری دیگر در وضعیت قابل اقدام نیست.")
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            OutlinedButton(onClick = { finish() }) {
-                                Text("بستن")
+                                Text("مخاطب: ${current.recipientName}")
+                                Text("مقصد: ${current.destination}")
+                                Text("روش: ${channelLabel(current.channel)}")
+                                if (current.subject.isNotBlank()) Text("موضوع: ${current.subject}")
+                                if (current.body.isNotBlank()) {
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("متن آماده:")
+                                    Text(current.body)
+                                }
+                                error?.let {
+                                    Text(it, color = MaterialTheme.colorScheme.error)
+                                }
+                                Spacer(Modifier.height(20.dp))
+                                if (current.status == ScheduledCommunicationEntity.STATUS_DUE ||
+                                    current.status == ScheduledCommunicationEntity.STATUS_OPENED
+                                ) {
+                                    Button(onClick = { openTarget(current) }) {
+                                        Text("بازکردن برنامه و ادامه توسط من")
+                                    }
+                                } else {
+                                    Text("این یادآوری دیگر در وضعیت قابل اقدام نیست.")
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedButton(onClick = { finish() }) {
+                                    Text("بستن")
+                                }
                             }
                         }
                     }
-                }
                 }
             }
         }
@@ -114,6 +120,7 @@ class CommunicationReviewActivity : ComponentActivity() {
             )
             else -> return
         }
+
         try {
             startActivity(target)
             lifecycleScope.launch {
