@@ -64,7 +64,7 @@ class DatabaseFileRestoreTest {
             var moves = 0
 
             val failure = runCatching {
-                DatabaseFileRestore.removeSqliteSidecars(target) { source, destination ->
+                DatabaseFileRestore.removeSqliteSidecars(target, moveFile = { source, destination ->
                     moves++
                     if (moves == 2) throw IOException("simulated sidecar move failure")
                     Files.move(source.toPath(), destination.toPath())
@@ -87,7 +87,7 @@ class DatabaseFileRestoreTest {
 
             var moves = 0
             val failure = runCatching {
-                DatabaseFileRestore.removeSqliteSidecars(target) { source, destination ->
+                DatabaseFileRestore.removeSqliteSidecars(target, moveFile = { source, destination ->
                     Files.move(source.toPath(), destination.toPath())
                     moves++
                     if (moves == 1) throw IOException("simulated post-rename failure")
