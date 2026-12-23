@@ -137,4 +137,37 @@ class ShoppingDaoTest {
             context.deleteDatabase(name)
         }
     }
+
+    @Test
+    fun partiallyPricedPurchasedItemsCannotCreateUnderstatedExpense() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "shopping-partial-price-" + UUID.randomUUID() + ".db"
+        val database = Room.databaseBuilder(context, HamrahYarDatabase::class.java, name).build()
+        try {
+            val listId = database.shoppingDao().insertList(ShoppingListEntity(name = "خرید ناقص"))
+            database.shoppingDao().insertItem(
+                ShoppingItemEntity(
+                    listId = listId,
+                    name = "قلم قیمت‌دار",
+                    unitPriceToman = 20_000,
+                    isPurchased = true
+                )
+            )
+            database.shoppingDao().insertItem(
+                ShoppingItemEntity(
+                    listId = listId,
+                    name = "قلم بدون قیمت",
+                    unitPriceToman = null,
+                    isPurchased = true
+                )
+            )
+
+            assertFalse("نباید فقط بخشی از هزینه خرید ثبت شود", database.recordShoppingExpense(listId))
+            assertEquals(0L, database.expenseDao().observeTotalExpensesToman().first())
+            assertEquals(null, database.shoppingDao().findList(listId)?.financialExpenseId)
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+        }
+    }
 }
