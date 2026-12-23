@@ -89,8 +89,9 @@ object DatabaseBackup {
         validateBackup(context, temp)
         rejectRawBackupWithMissingAttachments(temp)
         val target = context.getDatabasePath("hamrahyar.db")
-        val staged = File(target.parentFile, "hamrahyar.db.restore")
-        val rollback = File(target.parentFile, "hamrahyar.db.rollback")
+        val restoreToken = UUID.randomUUID().toString()
+        val staged = File(target.parentFile, "hamrahyar.db.restore-$restoreToken")
+        val rollback = File(target.parentFile, "hamrahyar.db.rollback-$restoreToken")
 
         var databaseClosed = false
         var preserveRollback = false
