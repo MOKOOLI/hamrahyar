@@ -96,4 +96,45 @@ class ShoppingDaoTest {
             context.deleteDatabase(name)
         }
     }
+
+    @Test
+    fun templatesAndArchivedListsCannotCreateFinanceExpenses() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "shopping-template-guard-" + UUID.randomUUID() + ".db"
+        val database = Room.databaseBuilder(context, HamrahYarDatabase::class.java, name).build()
+        try {
+            val templateId = database.shoppingDao().insertList(
+                ShoppingListEntity(name = "الگوی خرید", isTemplate = true)
+            )
+            database.shoppingDao().insertItem(
+                ShoppingItemEntity(
+                    listId = templateId,
+                    name = "قلم الگو",
+                    unitPriceToman = 12_000,
+                    isPurchased = true
+                )
+            )
+
+            val archivedId = database.shoppingDao().insertList(
+                ShoppingListEntity(name = "فهرست بایگانی‌شده", isArchived = true)
+            )
+            database.shoppingDao().insertItem(
+                ShoppingItemEntity(
+                    listId = archivedId,
+                    name = "قلم بایگانی",
+                    unitPriceToman = 8_000,
+                    isPurchased = true
+                )
+            )
+
+            assertFalse("الگو نباید هزینه مالی بسازد", database.recordShoppingExpense(templateId))
+            assertFalse("فهرست بایگانی‌شده نباید هزینه مالی بسازد", database.recordShoppingExpense(archivedId))
+            assertEquals(0L, database.expenseDao().observeTotalExpensesToman().first())
+            assertEquals(null, database.shoppingDao().findList(templateId)?.financialExpenseId)
+            assertEquals(null, database.shoppingDao().findList(archivedId)?.financialExpenseId)
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+        }
+    }
 }
