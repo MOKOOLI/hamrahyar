@@ -63,9 +63,10 @@ class DocumentExpirationWorker(
                 .build()
             val dao = HamrahYarDatabase.getInstance(applicationContext).documentDao()
             // Claim this expiration before posting so two workers cannot notify concurrently.
-            if (dao.markExpirationReminderNotified(documentId, expectedExpiration) == 0) {
-                return Result.success()
-            }
+            val claimed = runCatching {
+                dao.markExpirationReminderNotified(documentId, expectedExpiration)
+            }.getOrElse { return Result.retry() }
+            if (claimed == 0) return Result.success()
             try {
                 NotificationManagerCompat.from(applicationContext)
                     .notify((documentId % Int.MAX_VALUE).toInt(), notification)
@@ -74,6 +75,7 @@ class DocumentExpirationWorker(
                 dao.clearExpirationReminderNotified(documentId, expectedExpiration)
                 Result.success()
             } catch (error: CancellationException) {
+                dao.clearExpirationReminderNotified(documentId, expectedExpiration)
                 throw error
             } catch (error: Exception) {
                 dao.clearExpirationReminderNotified(documentId, expectedExpiration)
@@ -81,6 +83,10 @@ class DocumentExpirationWorker(
             }
         } catch (_: SecurityException) {
             Result.success()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Result.retry()
         }
     }
 
