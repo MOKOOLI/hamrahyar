@@ -69,7 +69,7 @@ object DatabaseBackup {
             context.contentResolver.openInputStream(sourceUri).use { input ->
                 requireNotNull(input) { "فایل پشتیبان قابل خواندن نیست." }
                 FileOutputStream(temp).use { output ->
-                    input.copyTo(output)
+                    BoundedBackupInput.copy(input, output)
                     output.fd.sync()
                 }
             }
