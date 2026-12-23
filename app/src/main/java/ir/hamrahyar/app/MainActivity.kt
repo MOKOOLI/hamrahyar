@@ -48,6 +48,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
@@ -66,6 +67,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import ir.hamrahyar.app.calendar.PersianDateFormatter
@@ -79,6 +82,7 @@ import ir.hamrahyar.app.data.TaskEntity
 import ir.hamrahyar.app.reminders.ReminderScheduler
 import ir.hamrahyar.app.reminders.ScheduledCommunicationsScreen
 import ir.hamrahyar.app.documents.DocumentHubScreen
+import ir.hamrahyar.app.shopping.ShoppingHubScreen
 import ir.hamrahyar.app.documents.DocumentExpirationScheduler
 import ir.hamrahyar.app.reminders.ReminderType
 import kotlinx.coroutines.Dispatchers
@@ -519,6 +523,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     val budgets by database.budgetDao().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showDialog by remember { mutableStateOf(false) }
+    var showShoppingHub by remember { mutableStateOf(false) }
     var editingTransactionId by remember { mutableStateOf<Long?>(null) }
     var editingSpentAtMillis by remember { mutableStateOf<Long?>(null) }
     var title by remember { mutableStateOf("") }
@@ -532,7 +537,10 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     val balance = income - expenses
 
     Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("مدیریت مالی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text("مدیریت مالی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { showShoppingHub = true }) { Text("فهرست خرید") }
+        }
         Card(shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -700,6 +708,19 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                 }) { Text("انصراف") }
             }
         )
+    }
+    if (showShoppingHub) {
+        Dialog(
+            onDismissRequest = { showShoppingHub = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                ShoppingHubScreen(
+                    database = database,
+                    onBack = { showShoppingHub = false }
+                )
+            }
+        }
     }
 }
 
