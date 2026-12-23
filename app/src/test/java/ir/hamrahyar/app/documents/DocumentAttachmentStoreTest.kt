@@ -21,6 +21,13 @@ class DocumentAttachmentStoreTest {
     }
 
     @Test
+    fun safeStoredFileNameRequiresCanonicalUuidShape() {
+        assertTrue(DocumentAttachmentStore.isSafeStoredFileName("123e4567-e89b-12d3-a456-426614174000.pdf"))
+        assertFalse(DocumentAttachmentStore.isSafeStoredFileName("------------------------------------.pdf"))
+        assertFalse(DocumentAttachmentStore.isSafeStoredFileName("123e4567e89b12d3a456426614174000.pdf"))
+    }
+
+    @Test
     fun orphanDetectionKeepsOnlyGeneratedFilesNotReferencedByDatabase() {
         val known = setOf("123e4567-e89b-12d3-a456-426614174000.pdf")
         val orphans = DocumentAttachmentStore.findOrphanedStoredNames(
