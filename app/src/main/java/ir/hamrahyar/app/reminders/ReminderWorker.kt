@@ -11,7 +11,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import ir.hamrahyar.app.R
 
 class ReminderWorker(
     appContext: Context,
@@ -50,11 +49,24 @@ class ReminderWorker(
 
         return try {
             val notificationId = inputData.getInt(KEY_NOTIFICATION_ID, id.hashCode())
+            val reminderId = inputData.getLong(ReminderScheduler.KEY_REMINDER_ID, notificationId.toLong())
+            val acknowledgeIntent = android.content.Intent(applicationContext, ReminderActionReceiver::class.java).apply {
+                action = ReminderActionReceiver.ACTION_ACKNOWLEDGE
+                putExtra(ReminderActionReceiver.EXTRA_REMINDER_ID, reminderId)
+                putExtra(KEY_NOTIFICATION_ID, notificationId)
+            }
+            val acknowledgePendingIntent = android.app.PendingIntent.getBroadcast(
+                applicationContext,
+                notificationId * 100 + 99,
+                acknowledgeIntent,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
             val builder = NotificationCompat.Builder(applicationContext, channelId)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(title)
                 .setContentText(message)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .addAction(android.R.drawable.checkbox_on_background, "انجام شد", acknowledgePendingIntent)
                 .setAutoCancel(true)
 
             SnoozeSettings.optionsMinutes.forEach { minutes ->

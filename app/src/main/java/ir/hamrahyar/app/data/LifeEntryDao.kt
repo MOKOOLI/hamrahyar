@@ -20,6 +20,9 @@ interface LifeEntryDao {
     @Query("SELECT * FROM life_entries WHERE isDone = 0 AND dueAtMillis IS NOT NULL")
     suspend fun getPendingReminders(): List<LifeEntryEntity>
 
+    @Query("SELECT * FROM life_entries WHERE id = :id LIMIT 1")
+    suspend fun findById(id: Long): LifeEntryEntity?
+
     @Insert
     suspend fun insert(entry: LifeEntryEntity): Long
 

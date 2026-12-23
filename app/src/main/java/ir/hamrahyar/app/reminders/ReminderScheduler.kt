@@ -27,6 +27,7 @@ object ReminderScheduler {
             .putString(ReminderWorker.KEY_TITLE, title)
             .putString(ReminderWorker.KEY_MESSAGE, message)
             .putInt(ReminderWorker.KEY_NOTIFICATION_ID, (taskId % Int.MAX_VALUE).toInt())
+            .putLong(KEY_REMINDER_ID, taskId)
             .putString(ReminderWorker.KEY_SOUND_PRESET, ReminderAudioSettings.normalizeSound(soundPreset))
             .putString(ReminderWorker.KEY_VIBRATION_PATTERN, ReminderAudioSettings.normalizeVibration(vibrationPattern))
             .putString(ReminderWorker.KEY_CUSTOM_SOUND_URI, customSoundUri)
