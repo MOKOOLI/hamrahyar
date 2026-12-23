@@ -97,9 +97,9 @@ jobs:
         if: always()
         run: |
           mkdir -p app/build/diagnostics
-          adb devices -l > app/build/diagnostics/adb-devices.txt 2>&1 || true
-          adb logcat -b all -d -v threadtime > app/build/diagnostics/emulator-logcat-final.txt 2>&1 || true
-          adb shell getprop > app/build/diagnostics/emulator-properties.txt 2>&1 || true
+          timeout 30s adb devices -l > app/build/diagnostics/adb-devices.txt 2>&1 || true
+          timeout 30s adb logcat -b all -d -v threadtime > app/build/diagnostics/emulator-logcat-final.txt 2>&1 || true
+          timeout 30s adb shell getprop > app/build/diagnostics/emulator-properties.txt 2>&1 || true
 
       - name: نگهداری گزارش و لاگ آزمون‌های دستگاه
         if: always()
