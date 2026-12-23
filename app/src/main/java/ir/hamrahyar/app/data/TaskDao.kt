@@ -14,6 +14,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :taskId LIMIT 1")
     suspend fun findById(taskId: Long): TaskEntity?
 
+    @Query("SELECT * FROM tasks WHERE isDone = 0 AND dueAtMillis IS NOT NULL")
+    suspend fun getPendingReminders(): List<TaskEntity>
+
     @Insert
     suspend fun insert(task: TaskEntity): Long
 
