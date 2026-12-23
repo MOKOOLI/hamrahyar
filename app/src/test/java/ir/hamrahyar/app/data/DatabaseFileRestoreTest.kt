@@ -102,6 +102,30 @@ class DatabaseFileRestoreTest {
     }
 
     @Test
+    fun failedQuarantineCleanupReportsAndPreservesRecoveryDirectory() {
+        withTempDirectory { directory ->
+            val target = File(directory, "hamrahyar.db").apply { writeText("original") }
+            val wal = File(target.path + "-wal").apply { writeText("wal-data") }
+
+            val failure = runCatching {
+                DatabaseFileRestore.removeSqliteSidecars(
+                    databaseFile = target,
+                    deleteDirectory = { false }
+                )
+            }.exceptionOrNull()
+
+            assertTrue(failure is DatabaseFileRestore.SidecarQuarantineCleanupException)
+            val quarantine = (failure as DatabaseFileRestore.SidecarQuarantineCleanupException)
+                .quarantineDirectory
+            assertTrue(quarantine.isDirectory)
+            assertEquals("wal-data", File(quarantine, wal.name).readText())
+            assertFalse(wal.exists())
+            assertEquals("original", target.readText())
+            assertTrue(failure.message!!.contains(quarantine.absolutePath))
+        }
+    }
+
+    @Test
     fun sidecarQuarantineRemovesWalShmAndJournalTogether() {
         withTempDirectory { directory ->
             val target = File(directory, "hamrahyar.db").apply { writeText("original") }

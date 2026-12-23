@@ -27,6 +27,13 @@ internal object DatabaseFileRestore {
         cause
     )
 
+    internal class SidecarQuarantineCleanupException(
+        val quarantineDirectory: File
+    ) : IllegalStateException(
+        "پاک‌سازی قرنطینه فایل‌های جانبی SQLite انجام نشد. فایل‌های باقی‌مانده در مسیر " +
+            "${quarantineDirectory.absolutePath} حفظ شده‌اند."
+    )
+
     /**
      * Quarantines all SQLite sidecars before removing any of them from the active
      * database path. If a move fails (including a move that completes and then throws),
@@ -61,7 +68,7 @@ internal object DatabaseFileRestore {
                     require(!original.exists()) { "مسیر فایل جانبی برای بازگردانی اشغال شده است." }
                     moveFile(saved, original)
                 }
-                deleteDirectory(quarantine)
+                deleteQuarantineOrThrow(quarantine, deleteDirectory)
             } catch (restoreFailure: Exception) {
                 throw SidecarRestoreFailedException(quarantine, moveFailure).also {
                     it.addSuppressed(restoreFailure)
@@ -70,8 +77,17 @@ internal object DatabaseFileRestore {
             throw moveFailure
         }
 
-        // Failed quarantine cleanup leaves only recoverable private temp files.
-        deleteDirectory(quarantine)
+        // Never silently ignore failed cleanup: surface the recovery directory.
+        deleteQuarantineOrThrow(quarantine, deleteDirectory)
+    }
+
+    private fun deleteQuarantineOrThrow(
+        quarantine: File,
+        deleteDirectory: (File) -> Boolean
+    ) {
+        if (!deleteDirectory(quarantine)) {
+            throw SidecarQuarantineCleanupException(quarantine)
+        }
     }
 
     /**
