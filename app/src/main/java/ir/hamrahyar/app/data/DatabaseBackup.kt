@@ -35,8 +35,10 @@ object DatabaseBackup {
         val temp = File(context.cacheDir, "hamrahyar-restore.tmp")
         val target = context.getDatabasePath("hamrahyar.db")
         val staged = File(target.parentFile, "hamrahyar.db.restore")
+        val rollback = File(target.parentFile, "hamrahyar.db.rollback")
 
         var databaseClosed = false
+        var preserveRollback = false
         try {
             context.contentResolver.openInputStream(sourceUri).use { input ->
                 requireNotNull(input) { "فایل پشتیبان قابل خواندن نیست." }
@@ -63,24 +65,56 @@ object DatabaseBackup {
             // Do not touch the live database until the staged backup passes validation.
             database.close()
             databaseClosed = true
+
+            // Keep a durable copy of the current database before touching the live file.
+            // The WAL has already been checkpointed and verified above.
+            require(target.isFile && target.length() > 0L) {
+                "پایگاه داده فعلی پیدا نشد؛ بازیابی بدون تغییر اطلاعات متوقف شد."
+            }
+            FileOutputStream(rollback).use { output ->
+                FileInputStream(target).use { input -> input.copyTo(output) }
+                output.fd.sync()
+            }
+
             File(target.path + "-wal").delete()
             File(target.path + "-shm").delete()
             File(target.path + "-journal").delete()
             try {
-                Files.move(
-                    staged.toPath(),
-                    target.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE
-                )
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(staged.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                try {
+                    Files.move(
+                        staged.toPath(),
+                        target.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE
+                    )
+                } catch (_: AtomicMoveNotSupportedException) {
+                    Files.move(staged.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                }
+                HamrahYarDatabase.clearInstance()
+            } catch (replaceFailure: Exception) {
+                // Restore the pre-restore database if replacement failed.
+                try {
+                    Files.copy(
+                        rollback.toPath(),
+                        target.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING
+                    )
+                    FileOutputStream(target, true).use { it.fd.sync() }
+                } catch (rollbackFailure: Exception) {
+                    preserveRollback = true
+                    throw IllegalStateException(
+                        "جایگزینی پشتیبان و بازگردانی دیتابیس قبلی هر دو شکست خوردند. " +
+                            "نسخه اضطراری در مسیر ${rollback.absolutePath} حفظ شده است.",
+                        replaceFailure
+                    ).also { it.addSuppressed(rollbackFailure) }
+                }
+                throw replaceFailure
             }
-            HamrahYarDatabase.clearInstance()
         } finally {
             if (databaseClosed) HamrahYarDatabase.clearInstance()
             temp.delete()
             staged.delete()
+            if (!preserveRollback) rollback.delete()
         }
     }
 
