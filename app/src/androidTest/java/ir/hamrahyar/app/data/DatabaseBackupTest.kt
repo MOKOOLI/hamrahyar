@@ -23,6 +23,17 @@ class DatabaseBackupTest {
         try {
             database.openHelper.writableDatabase
             database.taskDao().insert(TaskEntity(title = "رکورد آزمایشی پشتیبان"))
+            val shoppingListId = database.shoppingDao().insertList(
+                ShoppingListEntity(name = "فهرست نسخه ۱۴")
+            )
+            database.shoppingDao().insertItem(
+                ShoppingItemEntity(
+                    listId = shoppingListId,
+                    name = "کالای پشتیبان",
+                    quantity = 3,
+                    unitPriceToman = 12_000
+                )
+            )
             database.close()
 
             val source = context.getDatabasePath(name)
@@ -43,6 +54,14 @@ class DatabaseBackupTest {
                     arrayOf("رکورد آزمایشی پشتیبان")
                 ).use { cursor ->
                     assertTrue("رکورد آزمایشی باید در نسخه پشتیبان موجود باشد", cursor.moveToFirst())
+                }
+                db.rawQuery(
+                    "SELECT name, quantity, unitPriceToman FROM shopping_items WHERE name = ?",
+                    arrayOf("کالای پشتیبان")
+                ).use { cursor ->
+                    assertTrue("داده هاب خرید باید در پشتیبان نسخه ۱۴ حفظ شود", cursor.moveToFirst())
+                    assertEquals(3L, cursor.getLong(1))
+                    assertEquals(12_000L, cursor.getLong(2))
                 }
             }
         } finally {
