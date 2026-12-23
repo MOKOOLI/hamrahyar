@@ -192,7 +192,9 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
                         id = old?.id ?: 0L, title = title.trim(), category = category.trim(),
                         issuer = issuer.trim(), documentNumber = number.trim(),
                         issueAtMillis = issued, expirationAtMillis = expires, notes = notes.trim(),
-                        reminderDaysBefore = days, createdAtMillis = old?.createdAtMillis ?: now,
+                        reminderDaysBefore = days,
+                        expirationReminderNotifiedForMillis = old?.expirationReminderNotifiedForMillis?.takeIf { it == expires },
+                        createdAtMillis = old?.createdAtMillis ?: now,
                         updatedAtMillis = now
                     )
                     scope.launch {
