@@ -29,7 +29,7 @@ interface ExpenseDao {
         observeCategoryExpenseAmountsBetween(category, fromMillis, untilMillis).map(MoneyMath::sum)
 
     @Insert
-    suspend fun insert(expense: ExpenseEntity)
+    suspend fun insert(expense: ExpenseEntity): Long
 
     @Update
     suspend fun update(expense: ExpenseEntity)
