@@ -84,6 +84,8 @@ class DocumentDaoTest {
         assertEquals(1, dao.markExpirationReminderNotified(id, 5_000L))
         assertEquals(0, dao.markExpirationReminderNotified(id, 5_000L))
         assertEquals(5_000L, dao.findById(id)?.expirationReminderNotifiedForMillis)
+        assertEquals(1, dao.clearExpirationReminderNotified(id, 5_000L))
+        assertEquals(null, dao.findById(id)?.expirationReminderNotifiedForMillis)
 
         val current = dao.findById(id)!!
         dao.update(current.copy(
