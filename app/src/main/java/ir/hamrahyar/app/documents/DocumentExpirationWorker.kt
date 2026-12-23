@@ -14,6 +14,7 @@ import androidx.work.WorkerParameters
 import ir.hamrahyar.app.MainActivity
 import ir.hamrahyar.app.R
 import ir.hamrahyar.app.data.HamrahYarDatabase
+import kotlinx.coroutines.CancellationException
 
 class DocumentExpirationWorker(
     appContext: Context,
@@ -72,6 +73,8 @@ class DocumentExpirationWorker(
             } catch (error: SecurityException) {
                 dao.clearExpirationReminderNotified(documentId, expectedExpiration)
                 Result.success()
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 dao.clearExpirationReminderNotified(documentId, expectedExpiration)
                 Result.retry()
