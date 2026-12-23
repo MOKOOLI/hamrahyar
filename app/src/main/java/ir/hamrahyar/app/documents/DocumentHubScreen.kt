@@ -67,19 +67,19 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
     var notes by remember { mutableStateOf("") }
     var issueAt by remember { mutableStateOf<Long?>(null) }
     var expirationAt by remember { mutableStateOf<Long?>(null) }
-    var reminderDays by remember { mutableStateOf("30") }
+    var reminderDays by remember { mutableStateOf("۳۰") }
     var dateTarget by remember { mutableStateOf<String?>(null) }
     var validation by remember { mutableStateOf<String?>(null) }
 
     fun resetForm() {
         editing = null; title = ""; category = "شخصی"; issuer = ""; number = ""
-        notes = ""; issueAt = null; expirationAt = null; reminderDays = "30"
+        notes = ""; issueAt = null; expirationAt = null; reminderDays = "۳۰"
         validation = null; showForm = false
     }
     fun edit(item: DocumentEntity) {
         editing = item; title = item.title; category = item.category; issuer = item.issuer
         number = item.documentNumber; notes = item.notes; issueAt = item.issueAtMillis
-        expirationAt = item.expirationAtMillis; reminderDays = item.reminderDaysBefore.toString()
+        expirationAt = item.expirationAtMillis; reminderDays = DocumentReminderInput.formatPersianDigits(item.reminderDaysBefore)
         validation = null; showForm = true
     }
 
