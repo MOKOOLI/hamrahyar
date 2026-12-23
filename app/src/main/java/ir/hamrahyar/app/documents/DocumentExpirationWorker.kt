@@ -60,16 +60,22 @@ class DocumentExpirationWorker(
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .build()
-            NotificationManagerCompat.from(applicationContext)
-                .notify((documentId % Int.MAX_VALUE).toInt(), notification)
-            val marked = HamrahYarDatabase.getInstance(applicationContext).documentDao()
-                .markExpirationReminderNotified(documentId, expectedExpiration)
-            if (marked == 0) {
-                // The record may have been edited while the notification was being posted.
-                NotificationManagerCompat.from(applicationContext)
-                    .cancel((documentId % Int.MAX_VALUE).toInt())
+            val dao = HamrahYarDatabase.getInstance(applicationContext).documentDao()
+            // Claim this expiration before posting so two workers cannot notify concurrently.
+            if (dao.markExpirationReminderNotified(documentId, expectedExpiration) == 0) {
+                return Result.success()
             }
-            Result.success()
+            try {
+                NotificationManagerCompat.from(applicationContext)
+                    .notify((documentId % Int.MAX_VALUE).toInt(), notification)
+                Result.success()
+            } catch (error: SecurityException) {
+                dao.clearExpirationReminderNotified(documentId, expectedExpiration)
+                Result.success()
+            } catch (error: Exception) {
+                dao.clearExpirationReminderNotified(documentId, expectedExpiration)
+                Result.retry()
+            }
         } catch (_: SecurityException) {
             Result.success()
         }
