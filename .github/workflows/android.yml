@@ -90,6 +90,9 @@ jobs:
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           disable-linux-hw-accel: true
+          # Avoid the runner's post-boot settings writes: hosted emulators intermittently
+          # disconnect ADB with Broken pipe while the action disables animations.
+          disable-animations: false
           # The action splits inline scripts into separate shell invocations.
           # Keep the entrypoint to one command; the complete POSIX script lives in the repository.
           script: bash scripts/ci/run-instrumentation.sh
