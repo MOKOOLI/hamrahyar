@@ -118,6 +118,8 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
                 Text("مدیریت اسناد", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("ثبت و پیگیری محلی اسناد شخصی و خانوادگی", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary)
+                Text("پیوست‌ها فعلاً در فایل پشتیبان دیتابیس وارد نمی‌شوند.", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error)
             }
             Button(onClick = { resetForm(); showForm = true }) { Text("ثبت سند") }
         }
@@ -156,7 +158,7 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     TextButton(onClick = {
                                         runCatching {
-                                            val file = DocumentAttachmentStore.resolvePrivateFile(context, attachment)
+                                            val file = DocumentAttachmentStore.verifyPrivateFile(context, attachment)
                                             val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
                                             val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, attachment.mimeType)
                                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
