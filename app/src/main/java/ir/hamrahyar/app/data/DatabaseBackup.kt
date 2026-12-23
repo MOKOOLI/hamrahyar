@@ -14,7 +14,7 @@ import java.util.UUID
 import kotlinx.coroutines.sync.withLock
 
 object DatabaseBackup {
-    private const val LATEST_DATABASE_VERSION = 14
+    private const val LATEST_DATABASE_VERSION = 15
 
     suspend fun export(context: Context, database: HamrahYarDatabase, destination: Uri) =
         DocumentAttachmentStore.storageMutex.withLock {
