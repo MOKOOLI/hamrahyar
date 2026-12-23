@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import ir.hamrahyar.app.MainActivity
+import ir.hamrahyar.app.R
 import ir.hamrahyar.app.data.HamrahYarDatabase
 
 class DocumentExpirationWorker(
@@ -51,7 +52,7 @@ class DocumentExpirationWorker(
                 "موعد انقضای این سند نزدیک است؛ $days روز پیش از انقضا."
             }
             val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setSmallIcon(R.drawable.ic_notification_document)
                 .setContentTitle(document.title)
                 .setContentText(message)
                 .setContentIntent(pendingIntent)
