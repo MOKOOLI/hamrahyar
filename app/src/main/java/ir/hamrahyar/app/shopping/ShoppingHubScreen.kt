@@ -131,13 +131,15 @@ fun ShoppingHubScreen(
                         Toast.makeText(context, "فهرست از روی الگو ساخته شد.", Toast.LENGTH_SHORT).show()
                     }) { Text("استفاده از الگو") }
                 } else {
-                    TextButton(onClick = {
-                        scope.launch(Dispatchers.IO) {
-                            database.shoppingDao().updateList(selectedList.copy(isTemplate = true, updatedAtMillis = System.currentTimeMillis()))
-                        }
-                        selectedListId = null
-                        Toast.makeText(context, "فهرست به الگو تبدیل شد.", Toast.LENGTH_SHORT).show()
-                    }) { Text("ذخیره الگو") }
+                    if (selectedList.financialExpenseId == null) {
+                        TextButton(onClick = {
+                            scope.launch(Dispatchers.IO) {
+                                database.shoppingDao().updateList(selectedList.copy(isTemplate = true, updatedAtMillis = System.currentTimeMillis()))
+                            }
+                            selectedListId = null
+                            Toast.makeText(context, "فهرست به الگو تبدیل شد.", Toast.LENGTH_SHORT).show()
+                        }) { Text("ذخیره الگو") }
+                    }
                     TextButton(onClick = {
                         scope.launch(Dispatchers.IO) { database.shoppingDao().archiveList(selectedList.id, System.currentTimeMillis()) }
                         selectedListId = null
@@ -160,7 +162,7 @@ fun ShoppingHubScreen(
             } else if (selectedList.financialExpenseId != null) {
                 Text("هزینه این فهرست قبلاً در دفتر مالی ثبت شده است.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
             }
-            if (!showTemplates) {
+            if (!showTemplates && selectedList.financialExpenseId == null) {
                 Button(onClick = {
                     itemName = ""; quantity = "1"; unit = "عدد"; unitPrice = ""; category = "متفرقه"; validationError = null; showAddItem = true
                 }, modifier = Modifier.fillMaxWidth()) { Text("افزودن کالا") }
@@ -172,11 +174,15 @@ fun ShoppingHubScreen(
                     items(shoppingItems, key = { it.id }) { item ->
                         Card(shape = RoundedCornerShape(14.dp)) {
                             Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(checked = item.isPurchased, onCheckedChange = { checked ->
-                                    scope.launch(Dispatchers.IO) {
-                                        database.shoppingDao().updateItem(item.copy(isPurchased = checked, updatedAtMillis = System.currentTimeMillis()))
+                                Checkbox(
+                                    checked = item.isPurchased,
+                                    enabled = selectedList.financialExpenseId == null,
+                                    onCheckedChange = { checked ->
+                                        scope.launch(Dispatchers.IO) {
+                                            database.shoppingDao().updateItem(item.copy(isPurchased = checked, updatedAtMillis = System.currentTimeMillis()))
+                                        }
                                     }
-                                })
+                                )
                                 Column(Modifier.weight(1f)) {
                                     Text(item.name, fontWeight = FontWeight.SemiBold)
                                     Text("${item.quantity} ${item.unit} • ${item.category}", style = MaterialTheme.typography.bodySmall)
@@ -184,9 +190,11 @@ fun ShoppingHubScreen(
                                         Text("جمع: ${ShoppingMath.lineTotal(item.quantity, price).toPersianDigits()} تومان", style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
-                                TextButton(onClick = {
-                                    scope.launch(Dispatchers.IO) { database.shoppingDao().deleteItem(item.listId, item.id) }
-                                }) { Text("حذف") }
+                                if (selectedList.financialExpenseId == null) {
+                                    TextButton(onClick = {
+                                        scope.launch(Dispatchers.IO) { database.shoppingDao().deleteItem(item.listId, item.id) }
+                                    }) { Text("حذف") }
+                                }
                             }
                         }
                     }
