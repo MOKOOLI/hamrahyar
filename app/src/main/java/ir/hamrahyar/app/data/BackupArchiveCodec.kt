@@ -83,6 +83,9 @@ internal object BackupArchiveCodec {
                 require(sha256(file).equals(record.sha256, ignoreCase = true)) {
                     "صحت پیوست " + record.storedFileName + " تأیید نشد."
                 }
+                require(hasExpectedSignature(file, record.mimeType)) {
+                    "ساختار محتوای پیوست " + record.storedFileName + " با نوع فایل سازگار نیست."
+                }
                 addFile(zip, file, ATTACHMENT_PREFIX + record.storedFileName)
             }
         }
@@ -182,6 +185,9 @@ internal object BackupArchiveCodec {
                         require(written == record.sizeBytes && digest.digest().hex().equals(record.sha256, true)) {
                             "اندازه یا checksum یکی از پیوست‌ها معتبر نیست."
                         }
+                        require(hasExpectedSignature(output, record.mimeType)) {
+                            "محتوای پیوست با نوع فایل اعلام‌شده سازگار نیست."
+                        }
                     }
                     zip.closeEntry()
                 }
@@ -208,6 +214,24 @@ internal object BackupArchiveCodec {
         require(record.mimeType == expectedMime) { "نوع فایل پیوست با پسوند آن سازگار نیست." }
         require(record.sizeBytes in 1..MAX_ATTACHMENT_BYTES) { "اندازه پیوست در پشتیبان معتبر نیست." }
         require(record.sha256.matches(Regex("[a-fA-F0-9]{64}"))) { "checksum پیوست معتبر نیست." }
+    }
+
+    private fun hasExpectedSignature(file: File, mime: String): Boolean {
+        val header = ByteArray(12)
+        val count = FileInputStream(file).use { it.read(header) }
+        return when (mime) {
+            "application/pdf" -> count >= 5 &&
+                String(header, 0, 5, Charsets.US_ASCII) == "%PDF-"
+            "image/jpeg" -> count >= 3 && header[0] == 0xFF.toByte() &&
+                header[1] == 0xD8.toByte() && header[2] == 0xFF.toByte()
+            "image/png" -> count >= 8 && header.copyOfRange(0, 8).contentEquals(
+                byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+            )
+            "image/webp" -> count >= 12 &&
+                String(header, 0, 4, Charsets.US_ASCII) == "RIFF" &&
+                String(header, 8, 4, Charsets.US_ASCII) == "WEBP"
+            else -> false
+        }
     }
 
     private fun addFile(zip: ZipOutputStream, file: File, entryName: String) {
