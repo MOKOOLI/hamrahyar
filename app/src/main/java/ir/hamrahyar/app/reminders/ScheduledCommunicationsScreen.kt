@@ -1,6 +1,7 @@
 package ir.hamrahyar.app.reminders
 
 import android.widget.Toast
+import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,7 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import ir.hamrahyar.app.calendar.PersianDateTimeParser
+import ir.hamrahyar.app.PersianDatePickerDialog
 import ir.hamrahyar.app.calendar.PersianDateFormatter
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import ir.hamrahyar.app.data.ScheduledCommunicationEntity
@@ -42,6 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
+import java.util.Calendar
 
 @Composable
 fun ScheduledCommunicationsScreen(
@@ -63,9 +65,8 @@ fun ScheduledCommunicationsScreen(
     var channel by remember { mutableStateOf(ScheduledCommunicationEntity.CHANNEL_SMS) }
     var subject by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
-    var dateTime by remember {
-        mutableStateOf(PersianDateTimeParser.format(System.currentTimeMillis() + 3_600_000L).toPersianDigits())
-    }
+    var scheduledAtMillis by remember { mutableStateOf(System.currentTimeMillis() + 3_600_000L) }
+    var showDatePicker by remember { mutableStateOf(false) }
     var channelMenu by remember { mutableStateOf(false) }
     var validationMessage by remember { mutableStateOf<String?>(null) }
 
@@ -76,7 +77,7 @@ fun ScheduledCommunicationsScreen(
         channel = ScheduledCommunicationEntity.CHANNEL_SMS
         subject = ""
         body = ""
-        dateTime = PersianDateTimeParser.format(System.currentTimeMillis() + 3_600_000L).toPersianDigits()
+        scheduledAtMillis = System.currentTimeMillis() + 3_600_000L
         validationMessage = null
         showForm = false
     }
@@ -88,7 +89,7 @@ fun ScheduledCommunicationsScreen(
         channel = item.channel
         subject = item.subject
         body = item.body
-        dateTime = PersianDateTimeParser.format(item.scheduledAtMillis).toPersianDigits()
+        scheduledAtMillis = item.scheduledAtMillis
         validationMessage = null
         showForm = true
     }
@@ -139,7 +140,7 @@ fun ScheduledCommunicationsScreen(
                             Text("${channelLabel(item.channel)} • ${item.destination}",
                                 style = MaterialTheme.typography.bodySmall)
                             Text(PersianDateFormatter.format(item.scheduledAtMillis, "EEEE، d MMMM yyyy") +
-                                " • " + PersianDateTimeParser.format(item.scheduledAtMillis).substringAfter(' '),
+                                " • " + formatPersianTime(item.scheduledAtMillis),
                                 color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.bodySmall)
                             if (item.subject.isNotBlank()) Text("موضوع: " + item.subject)
@@ -171,6 +172,25 @@ fun ScheduledCommunicationsScreen(
                 }
             }
         }
+    }
+
+    if (showDatePicker) {
+        PersianDatePickerDialog(
+            initialMillis = scheduledAtMillis,
+            minimumMillis = System.currentTimeMillis(),
+            onDismiss = { showDatePicker = false },
+            onDateSelected = { selected ->
+                val previous = Calendar.getInstance().apply { timeInMillis = scheduledAtMillis }
+                scheduledAtMillis = Calendar.getInstance().apply {
+                    timeInMillis = selected
+                    set(Calendar.HOUR_OF_DAY, previous.get(Calendar.HOUR_OF_DAY))
+                    set(Calendar.MINUTE, previous.get(Calendar.MINUTE))
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                showDatePicker = false
+            }
+        )
     }
 
     if (showForm) {
@@ -236,15 +256,24 @@ fun ScheduledCommunicationsScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    OutlinedTextField(
-                        value = dateTime,
-                        onValueChange = { dateTime = it },
-                        label = { Text("تاریخ و ساعت شمسی") },
-                        supportingText = { Text("نمونه: ۱۴۰۵/۰۱/۱۵ ۰۹:۳۰") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text("تاریخ بر اساس تقویم شمسی و منطقه زمانی فعلی دستگاه تفسیر می‌شود.",
+                    OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("تاریخ شمسی: " + PersianDateFormatter.format(scheduledAtMillis))
+                    }
+                    OutlinedButton(onClick = {
+                        val base = Calendar.getInstance().apply { timeInMillis = scheduledAtMillis }
+                        TimePickerDialog(context, { _, hour, minute ->
+                            scheduledAtMillis = Calendar.getInstance().apply {
+                                timeInMillis = scheduledAtMillis
+                                set(Calendar.HOUR_OF_DAY, hour)
+                                set(Calendar.MINUTE, minute)
+                                set(Calendar.SECOND, 0)
+                                set(Calendar.MILLISECOND, 0)
+                            }.timeInMillis
+                        }, base.get(Calendar.HOUR_OF_DAY), base.get(Calendar.MINUTE), true).show()
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text("ساعت: " + formatPersianTime(scheduledAtMillis))
+                    }
+                    Text("تاریخ با انتخاب‌گر شمسی و ساعت با قالب ۲۴ساعته ثبت می‌شود.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.secondary)
                     validationMessage?.let {
@@ -255,11 +284,7 @@ fun ScheduledCommunicationsScreen(
             },
             confirmButton = {
                 Button(onClick = {
-                    val parsedTime = PersianDateTimeParser.parse(dateTime)
-                    if (parsedTime == null) {
-                        validationMessage = "تاریخ شمسی یا ساعت معتبر نیست؛ قالب درست را وارد کن."
-                        return@Button
-                    }
+                    val parsedTime = scheduledAtMillis
                     if (parsedTime <= System.currentTimeMillis()) {
                         validationMessage = "زمان یادآوری باید در آینده باشد."
                         return@Button
@@ -322,6 +347,7 @@ private fun statusColor(status: String) = when (status) {
     else -> MaterialTheme.colorScheme.secondary
 }
 
-private fun String.toPersianDigits(): String = map { ch ->
-    if (ch in '0'..'9') ('۰'.code + ch.code - '0'.code).toChar() else ch
-}.joinToString("")
+private fun formatPersianTime(timestampMillis: Long): String =
+    java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(timestampMillis))
+        .map { ch -> if (ch in '0'..'9') ('۰'.code + ch.code - '0'.code).toChar() else ch }
+        .joinToString("")
