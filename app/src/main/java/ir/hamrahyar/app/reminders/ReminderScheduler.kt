@@ -49,7 +49,9 @@ object ReminderScheduler {
         title: String,
         firstDueAtMillis: Long,
         intervalDays: Int,
-        message: String = "یادآوری دوره‌ای همراه‌یار"
+        message: String = "یادآوری دوره‌ای همراه‌یار",
+        soundPreset: String = ReminderAudioSettings.SOUND_NOTIFICATION,
+        vibrationPattern: String = ReminderAudioSettings.VIBRATION_DEFAULT
     ) {
         val rule = PersianRepeatRule.fromIntervalDays(intervalDays)
         val (anchorDay, anchorMonth) = PersianRecurrence.persianDateParts(firstDueAtMillis)
@@ -65,7 +67,7 @@ object ReminderScheduler {
         // A separate asynchronous tag cancellation can race with the new enqueue.
         enqueueRecurringOccurrence(
             context, reminderId, title, nextDue, rule, message, anchorDay, anchorMonth,
-            ExistingWorkPolicy.REPLACE
+            soundPreset, vibrationPattern, ExistingWorkPolicy.REPLACE
         )
     }
 
@@ -77,7 +79,9 @@ object ReminderScheduler {
         rule: PersianRepeatRule,
         message: String,
         anchorDay: Int,
-        anchorMonth: Int
+        anchorMonth: Int,
+        soundPreset: String = ReminderAudioSettings.SOUND_NOTIFICATION,
+        vibrationPattern: String = ReminderAudioSettings.VIBRATION_DEFAULT
     ) {
         val nextDue = PersianRecurrence.nextOccurrenceAfter(
             currentDueAtMillis, rule, System.currentTimeMillis(),
@@ -85,7 +89,7 @@ object ReminderScheduler {
         )
         enqueueRecurringOccurrence(
             context, reminderId, title, nextDue, rule, message, anchorDay, anchorMonth,
-            ExistingWorkPolicy.APPEND_OR_REPLACE
+            soundPreset, vibrationPattern, ExistingWorkPolicy.APPEND_OR_REPLACE
         )
     }
 
@@ -98,6 +102,8 @@ object ReminderScheduler {
         message: String,
         anchorDay: Int,
         anchorMonth: Int,
+        soundPreset: String,
+        vibrationPattern: String,
         existingWorkPolicy: ExistingWorkPolicy
     ) {
         val delay = (dueAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
@@ -111,6 +117,8 @@ object ReminderScheduler {
             .putLong(KEY_REMINDER_ID, reminderId)
             .putInt(KEY_ANCHOR_DAY, anchorDay)
             .putInt(KEY_ANCHOR_MONTH, anchorMonth)
+            .putString(ReminderWorker.KEY_SOUND_PRESET, ReminderAudioSettings.normalizeSound(soundPreset))
+            .putString(ReminderWorker.KEY_VIBRATION_PATTERN, ReminderAudioSettings.normalizeVibration(vibrationPattern))
             .build()
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInputData(data)

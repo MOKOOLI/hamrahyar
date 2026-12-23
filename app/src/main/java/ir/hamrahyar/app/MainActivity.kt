@@ -117,7 +117,8 @@ private fun enqueueReminder(context: Context, reminder: PendingReminder) {
     if (reminder.repeatIntervalDays != null) {
         ReminderScheduler.scheduleRecurring(
             context, reminder.id, reminder.title, reminder.dueAtMillis,
-            reminder.repeatIntervalDays, reminder.message
+            reminder.repeatIntervalDays, reminder.message,
+            reminder.soundPreset, reminder.vibrationPattern
         )
     } else {
         ReminderScheduler.schedule(
@@ -345,8 +346,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     LifeHubScreen(
                         database,
                         Modifier.weight(1f),
-                        onScheduleReminder = { id, title, due, message, interval ->
-                            scheduleReminder(id, title, due, message, interval)
+                        onScheduleReminder = { id, title, due, message, interval, sound, vibration ->
+                            scheduleReminder(id, title, due, message, interval, sound, vibration)
                         }
                     )
                 } else if (selectedTab == 4) {
@@ -1057,7 +1058,7 @@ private const val LIFE_REMINDER_BASE = 1_000_000_000L
 private fun LifeHubScreen(
     database: HamrahYarDatabase,
     modifier: Modifier = Modifier,
-    onScheduleReminder: (Long, String, Long, String, Int?) -> Unit
+    onScheduleReminder: (Long, String, Long, String, Int?, String, String) -> Unit
 ) {    val modules = listOf("اسناد و مدارک", "خانه و خانواده", "خودرو",
         "سلامت و یادآوری", "کار و تحصیل", "سفر و برنامه‌ریزی", "قبض‌ها و پرداخت‌های دوره‌ای")
     var selectedModule by remember { mutableStateOf(modules.first()) }
@@ -1082,6 +1083,10 @@ private fun LifeHubScreen(
     var repeatMenuExpanded by remember { mutableStateOf(false) }
     var reminderType by remember { mutableStateOf(ReminderType.GENERAL) }
     var reminderTypeMenuExpanded by remember { mutableStateOf(false) }
+    var selectedReminderSound by remember { mutableStateOf(ReminderAudioSettings.SOUND_NOTIFICATION) }
+    var selectedReminderVibration by remember { mutableStateOf(ReminderAudioSettings.VIBRATION_DEFAULT) }
+    var reminderSoundMenuExpanded by remember { mutableStateOf(false) }
+    var reminderVibrationMenuExpanded by remember { mutableStateOf(false) }
     val exportBackup = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
@@ -1165,7 +1170,8 @@ private fun LifeHubScreen(
                                                 onScheduleReminder(
                                                     reminderId, entry.title, due,
                                                     ReminderType.fromKey(entry.reminderType).notificationMessage,
-                                                    entry.repeatIntervalDays
+                                                    entry.repeatIntervalDays,
+                                                    entry.reminderSound, entry.reminderVibration
                                                 )
                                             }
                                         }
@@ -1357,7 +1363,8 @@ private fun LifeHubScreen(
                             365 -> "سالانه شمسی"; else -> "بدون تکرار"
                         })
                     }
-                    DropdownMenu(expanded = repeatMenuExpanded, onDismissRequest = { repeatMenuExpanded = false }) {                        listOf(null to "بدون تکرار", 1 to "روزانه", 7 to "هفتگی",
+                    DropdownMenu(expanded = repeatMenuExpanded, onDismissRequest = { repeatMenuExpanded = false }) {
+                        listOf(null to "بدون تکرار", 1 to "روزانه", 7 to "هفتگی",
                             30 to "ماهانه شمسی", 365 to "سالانه شمسی")
                             .forEach { (days, label) ->
                                 DropdownMenuItem(text = { Text(label) }, onClick = {
@@ -1366,15 +1373,40 @@ private fun LifeHubScreen(
                                 })
                             }
                     }
+                    OutlinedButton(onClick = { reminderSoundMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("صدای یادآور: ${ReminderAudioSettings.soundLabel(selectedReminderSound)}")
+                    }
+                    DropdownMenu(expanded = reminderSoundMenuExpanded, onDismissRequest = { reminderSoundMenuExpanded = false }) {
+                        ReminderAudioSettings.soundOptions.forEach { option ->
+                            DropdownMenuItem(text = { Text(option.second) }, onClick = {
+                                selectedReminderSound = option.first
+                                reminderSoundMenuExpanded = false
+                            })
+                        }
+                    }
+                    OutlinedButton(onClick = { reminderVibrationMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("لرزش: ${ReminderAudioSettings.vibrationLabel(selectedReminderVibration)}")
+                    }
+                    DropdownMenu(expanded = reminderVibrationMenuExpanded, onDismissRequest = { reminderVibrationMenuExpanded = false }) {
+                        ReminderAudioSettings.vibrationOptions.forEach { option ->
+                            DropdownMenuItem(text = { Text(option.second) }, onClick = {
+                                selectedReminderVibration = option.first
+                                reminderVibrationMenuExpanded = false
+                            })
+                        }
+                    }
                 }
             },
             confirmButton = {
                 Button(enabled = title.isNotBlank() && (repeatIntervalDays == null || dueAt != null), onClick = {
                     val selectedReminderType = reminderType
+                    val sound = selectedReminderSound
+                    val vibration = selectedReminderVibration
                     val entry = LifeEntryEntity(module = selectedModule, title = title.trim(),
                         details = details.trim(), amountToman = amount.toLongOrNull(), dueAtMillis = dueAt,
                         repeatIntervalDays = repeatIntervalDays,
-                        reminderType = selectedReminderType.key)
+                        reminderType = selectedReminderType.key,
+                        reminderSound = sound, reminderVibration = vibration)
                     scope.launch {
                         val id = withContext(Dispatchers.IO) {
                             database.lifeEntryDao().insert(entry)
@@ -1382,11 +1414,16 @@ private fun LifeHubScreen(
                         entry.dueAtMillis?.let { due ->
                             onScheduleReminder(
                                 LIFE_REMINDER_BASE + id, entry.title, due,
-                                selectedReminderType.notificationMessage, entry.repeatIntervalDays
+                                selectedReminderType.notificationMessage, entry.repeatIntervalDays,
+                                entry.reminderSound, entry.reminderVibration
                             )
                         }
                     }
-                    title = ""; details = ""; amount = ""; dueAt = null; repeatIntervalDays = null; reminderType = ReminderType.GENERAL; showForm = false
+                    title = ""; details = ""; amount = ""; dueAt = null; repeatIntervalDays = null
+                    reminderType = ReminderType.GENERAL
+                    selectedReminderSound = ReminderAudioSettings.SOUND_NOTIFICATION
+                    selectedReminderVibration = ReminderAudioSettings.VIBRATION_DEFAULT
+                    showForm = false
                 }) { Text("ذخیره") }
             },
             dismissButton = { TextButton(onClick = { showForm = false }) { Text("انصراف") } })

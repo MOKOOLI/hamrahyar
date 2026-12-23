@@ -302,4 +302,59 @@ class LifeEntryMigrationTest {
         }
     }
 
+
+    @Test
+    fun migrationSixteenToSeventeenPreservesLifeEntriesAndAddsDefaultAudioSettings() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val callback = object : SupportSQLiteOpenHelper.Callback(16) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE life_entries (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        module TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        details TEXT NOT NULL,
+                        amountToman INTEGER,
+                        dueAtMillis INTEGER,
+                        isDone INTEGER NOT NULL,
+                        repeatIntervalDays INTEGER,
+                        reminderType TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """INSERT INTO life_entries
+                       (id, module, title, details, isDone, createdAtMillis, reminderType)
+                       VALUES (91, 'سلامت و یادآوری', 'مصرف دارو', '', 0, 1800000000000, 'health')"""
+                )
+            }
+
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name("migration-v16-test.db")
+                .callback(callback)
+                .build()
+        )
+        try {
+            val db = helper.writableDatabase
+            HamrahYarDatabase.MIGRATION_16_17.migrate(db)
+            db.query(
+                "SELECT id, title, reminderSound, reminderVibration FROM life_entries WHERE id = 91"
+            ).use { cursor ->
+                check(cursor.moveToFirst()) { "رکورد قدیمی در مهاجرت حذف شده است" }
+                assertEquals(91L, cursor.getLong(0))
+                assertEquals("مصرف دارو", cursor.getString(1))
+                assertEquals("notification", cursor.getString(2))
+                assertEquals("default", cursor.getString(3))
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase("migration-v16-test.db")
+        }
+    }
+
 }
