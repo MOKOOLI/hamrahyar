@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface DocumentAttachmentDao {
+    @Query("SELECT * FROM document_attachments ORDER BY createdAtMillis DESC")
+    fun observeAll(): Flow<List<DocumentAttachmentEntity>>
+
     @Query("SELECT * FROM document_attachments WHERE documentId = :documentId ORDER BY createdAtMillis DESC")
     fun observeForDocument(documentId: Long): Flow<List<DocumentAttachmentEntity>>
 
