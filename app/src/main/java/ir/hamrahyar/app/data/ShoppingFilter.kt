@@ -1,5 +1,6 @@
 package ir.hamrahyar.app.data
 
+import java.text.Collator
 import java.util.Locale
 
 /** Persian-aware local filtering for shopping items; no network or database writes. */
@@ -15,20 +16,25 @@ object ShoppingFilter {
         }
     }
 
-    fun sort(items: List<ShoppingItemEntity>, order: ShoppingSortOrder): List<ShoppingItemEntity> =
-        when (order) {
+    fun sort(items: List<ShoppingItemEntity>, order: ShoppingSortOrder): List<ShoppingItemEntity> {
+        val persianCollator = Collator.getInstance(Locale("fa"))
+        val byName = Comparator<ShoppingItemEntity> { left, right ->
+            persianCollator.compare(normalize(left.name), normalize(right.name))
+        }
+        val byCategory = Comparator<ShoppingItemEntity> { left, right ->
+            persianCollator.compare(normalize(left.category), normalize(right.category))
+        }
+        return when (order) {
             ShoppingSortOrder.DEFAULT -> items
-            ShoppingSortOrder.NAME -> items.sortedBy { normalize(it.name) }
-            ShoppingSortOrder.CATEGORY -> items.sortedWith(
-                compareBy<ShoppingItemEntity> { normalize(it.category) }
-                    .thenBy { normalize(it.name) }
-            )
+            ShoppingSortOrder.NAME -> items.sortedWith(byName)
+            ShoppingSortOrder.CATEGORY -> items.sortedWith(byCategory.then(byName))
             ShoppingSortOrder.PRICE -> items.sortedWith(
                 compareBy<ShoppingItemEntity> { it.unitPriceToman == null }
                     .thenBy { it.unitPriceToman ?: Long.MAX_VALUE }
-                    .thenBy { normalize(it.name) }
+                    .then(byName)
             )
         }
+    }
 
     private fun normalize(value: String): String = value
         .lowercase(Locale.ROOT)
