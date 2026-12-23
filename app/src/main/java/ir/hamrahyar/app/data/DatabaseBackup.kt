@@ -14,7 +14,7 @@ object DatabaseBackup {
     private const val LATEST_DATABASE_VERSION = 8
 
     fun export(context: Context, database: HamrahYarDatabase, destination: Uri) {
-        database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(FULL)").use { cursor ->
+        database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
             require(cursor.moveToFirst() && cursor.getInt(0) == 0) {
                 "پایگاه داده در حال استفاده است؛ کمی بعد دوباره پشتیبان‌گیری کن."
             }
