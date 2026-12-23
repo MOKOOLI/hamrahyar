@@ -120,6 +120,13 @@ class MainActivity : ComponentActivity() {
         val database = HamrahYarDatabase.getInstance(applicationContext)
         lifecycleScope.launch(Dispatchers.IO) {
             try {
+                val knownAttachmentNames = database.documentAttachmentDao().getAll()
+                    .mapTo(mutableSetOf()) { it.storedFileName }
+                val removedOrphans = ir.hamrahyar.app.documents.DocumentAttachmentStore
+                    .removeOrphanedPrivateFiles(applicationContext, knownAttachmentNames)
+                if (removedOrphans > 0) {
+                    Log.i("DocumentAttachments", "تعداد فایل‌های موقت/یتیم پاک‌شده: $removedOrphans")
+                }
                 database.documentDao().getActiveWithExpiration().forEach { document ->
                     runCatching { DocumentExpirationScheduler.schedule(applicationContext, document) }
                         .onFailure { error ->
@@ -127,7 +134,7 @@ class MainActivity : ComponentActivity() {
                         }
                 }
             } catch (error: Exception) {
-                Log.w("DocumentReminders", "بازیابی یادآوری اسناد انجام نشد.", error)
+                Log.w("DocumentReminders", "بازیابی زمان‌بندی یا پاک‌سازی پیوست‌ها انجام نشد.", error)
             }
         }
         setContent {
