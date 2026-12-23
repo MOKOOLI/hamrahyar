@@ -29,6 +29,9 @@ interface DocumentDao {
     @Update
     suspend fun update(document: DocumentEntity)
 
+    @Query("UPDATE documents SET expirationReminderNotifiedForMillis = :expirationAtMillis WHERE id = :id AND isArchived = 0 AND expirationAtMillis = :expirationAtMillis AND (expirationReminderNotifiedForMillis IS NULL OR expirationReminderNotifiedForMillis != :expirationAtMillis)")
+    suspend fun markExpirationReminderNotified(id: Long, expirationAtMillis: Long): Int
+
     @Query("UPDATE documents SET isArchived = 1, updatedAtMillis = :nowMillis WHERE id = :id AND isArchived = 0")
     suspend fun archive(id: Long, nowMillis: Long = System.currentTimeMillis()): Int
 }
