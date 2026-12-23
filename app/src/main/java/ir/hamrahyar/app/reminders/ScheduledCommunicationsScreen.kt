@@ -174,25 +174,6 @@ fun ScheduledCommunicationsScreen(
         }
     }
 
-    if (showDatePicker) {
-        PersianDatePickerDialog(
-            initialMillis = scheduledAtMillis,
-            minimumMillis = System.currentTimeMillis(),
-            onDismiss = { showDatePicker = false },
-            onDateSelected = { selected ->
-                val previous = Calendar.getInstance().apply { timeInMillis = scheduledAtMillis }
-                scheduledAtMillis = Calendar.getInstance().apply {
-                    timeInMillis = selected
-                    set(Calendar.HOUR_OF_DAY, previous.get(Calendar.HOUR_OF_DAY))
-                    set(Calendar.MINUTE, previous.get(Calendar.MINUTE))
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }.timeInMillis
-                showDatePicker = false
-            }
-        )
-    }
-
     if (showForm) {
         AlertDialog(
             onDismissRequest = { resetForm() },
@@ -318,6 +299,24 @@ fun ScheduledCommunicationsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { resetForm() }) { Text("انصراف") }
+            }
+        )
+    }
+    if (showDatePicker) {
+        PersianDatePickerDialog(
+            initialMillis = scheduledAtMillis,
+            minimumMillis = System.currentTimeMillis(),
+            onDismiss = { showDatePicker = false },
+            onDateSelected = { selected ->
+                val previous = Calendar.getInstance().apply { timeInMillis = scheduledAtMillis }
+                scheduledAtMillis = Calendar.getInstance().apply {
+                    timeInMillis = selected
+                    set(Calendar.HOUR_OF_DAY, previous.get(Calendar.HOUR_OF_DAY))
+                    set(Calendar.MINUTE, previous.get(Calendar.MINUTE))
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
+                showDatePicker = false
             }
         )
     }
