@@ -20,6 +20,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun lifeEntryDao(): LifeEntryDao
     abstract fun scheduledCommunicationDao(): ScheduledCommunicationDao
     abstract fun documentDao(): DocumentDao
+    abstract fun documentAttachmentDao(): DocumentAttachmentDao
 
     /** Records a payment atomically and settles the obligation at zero balance. */
     suspend fun recordPayment(
@@ -206,6 +207,27 @@ abstract class HamrahYarDatabase : RoomDatabase() {
             }
         }
 
+
+        internal val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS document_attachments (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        documentId INTEGER NOT NULL,
+                        displayName TEXT NOT NULL,
+                        mimeType TEXT NOT NULL,
+                        sizeBytes INTEGER NOT NULL,
+                        storedFileName TEXT NOT NULL,
+                        sha256 TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL,
+                        FOREIGN KEY(documentId) REFERENCES documents(id) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_document_attachments_documentId ON document_attachments(documentId)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_document_attachments_storedFileName ON document_attachments(storedFileName)")
+            }
+        }
+
         /** Validates Room's generated schema on an isolated copy, never on the live database. */
         internal fun validateBackupSchema(context: Context, backupFile: File) {
             val name = "hamrahyar-validation-${UUID.randomUUID()}.db"
@@ -244,7 +266,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
                     context.applicationContext,
                     HamrahYarDatabase::class.java,
                     "hamrahyar.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                     .build().also { INSTANCE = it }
             }
     }
