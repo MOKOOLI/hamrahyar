@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import ir.hamrahyar.app.data.HamrahYarDatabase
+import ir.hamrahyar.app.documents.DocumentExpirationScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +34,12 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                 database.taskDao().getPendingReminders().forEach { task ->
                     val dueAt = task.dueAtMillis ?: return@forEach
                     ReminderScheduler.schedule(appContext, task.id, task.title, dueAt)
+                }
+                database.documentDao().getActiveWithExpiration().forEach { document ->
+                    runCatching { DocumentExpirationScheduler.schedule(appContext, document) }
+                        .onFailure { error ->
+                            Log.w(TAG, "Could not reschedule document expiration ${document.id}", error)
+                        }
                 }
                 database.scheduledCommunicationDao().getPendingScheduled().forEach { communication ->
                     runCatching { CommunicationScheduler.schedule(appContext, communication) }
