@@ -133,7 +133,7 @@ object DocumentAttachmentStore {
     }
 
     internal fun isSafeStoredFileName(name: String): Boolean =
-        name.matches(Regex("[a-f0-9-]{36}\\.(pdf|jpg|png|webp)"))
+        name.matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(pdf|jpg|png|webp)"))
 
     private fun hasExpectedSignature(file: File, mime: String): Boolean {
         val header = ByteArray(12)
