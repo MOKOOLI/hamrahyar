@@ -20,6 +20,9 @@ interface ScheduledCommunicationDao {
     @Query("SELECT * FROM scheduled_communications WHERE status = 'scheduled' AND scheduledAtMillis <= :nowMillis ORDER BY scheduledAtMillis ASC")
     suspend fun findDue(nowMillis: Long): List<ScheduledCommunicationEntity>
 
+    @Query("SELECT * FROM scheduled_communications WHERE status = 'scheduled' ORDER BY scheduledAtMillis ASC")
+    suspend fun getPendingScheduled(): List<ScheduledCommunicationEntity>
+
     @Insert
     suspend fun insert(item: ScheduledCommunicationEntity): Long
 
