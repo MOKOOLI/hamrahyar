@@ -29,7 +29,9 @@ class DocumentExpirationWorker(
         }.getOrElse { return Result.retry() } ?: return Result.success()
 
         // A stale request must never notify for an edited, archived or removed document.
-        if (document.isArchived || document.expirationAtMillis != expectedExpiration) return Result.success()
+        if (document.isArchived || document.expirationAtMillis != expectedExpiration ||
+            document.expirationReminderNotifiedForMillis == expectedExpiration
+        ) return Result.success()
 
         createChannel()
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -45,11 +47,10 @@ class DocumentExpirationWorker(
                 openIntent,
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
             )
-            val days = document.reminderDaysBefore
-            val message = if (days == 0) {
-                "موعد انقضای این سند امروز است."
-            } else {
-                "موعد انقضای این سند نزدیک است؛ ${DocumentReminderInput.formatPersianDigits(days)} روز پیش از انقضا."
+            val message = when {
+                expectedExpiration <= System.currentTimeMillis() -> "مهلت این سند به پایان رسیده است."
+                document.reminderDaysBefore == 0 -> "موعد انقضای این سند امروز است."
+                else -> "موعد انقضای این سند نزدیک است؛ آن را بررسی کن."
             }
             val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification_document)
@@ -61,6 +62,13 @@ class DocumentExpirationWorker(
                 .build()
             NotificationManagerCompat.from(applicationContext)
                 .notify((documentId % Int.MAX_VALUE).toInt(), notification)
+            val marked = HamrahYarDatabase.getInstance(applicationContext).documentDao()
+                .markExpirationReminderNotified(documentId, expectedExpiration)
+            if (marked == 0) {
+                // The record may have been edited while the notification was being posted.
+                NotificationManagerCompat.from(applicationContext)
+                    .cancel((documentId % Int.MAX_VALUE).toInt())
+            }
             Result.success()
         } catch (_: SecurityException) {
             Result.success()
