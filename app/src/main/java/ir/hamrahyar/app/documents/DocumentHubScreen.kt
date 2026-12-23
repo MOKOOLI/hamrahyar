@@ -2,6 +2,8 @@ package ir.hamrahyar.app.documents
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,6 +54,32 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
     val context = LocalContext.current
     val dao = remember(database) { database.documentDao() }
     val documents by dao.observeActive().collectAsState(initial = emptyList())
+    val attachmentDao = remember(database) { database.documentAttachmentDao() }
+    val attachments by attachmentDao.observeAll().collectAsState(initial = emptyList())
+    var attachmentTarget by remember { mutableStateOf<Long?>(null) }
+    val attachmentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        val documentId = attachmentTarget
+        attachmentTarget = null
+        if (uri != null && documentId != null) {
+            scope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val copied = DocumentAttachmentStore.copyFromUri(context, documentId, uri)
+                        try {
+                            attachmentDao.insert(copied)
+                        } catch (error: Throwable) {
+                            DocumentAttachmentStore.deletePrivateFile(context, copied)
+                            throw error
+                        }
+                    }
+                }.onSuccess {
+                    Toast.makeText(context, "پیوست به‌صورت خصوصی ذخیره شد.", Toast.LENGTH_SHORT).show()
+                }.onFailure { error ->
+                    Toast.makeText(context, error.message ?: "ذخیره پیوست انجام نشد.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -123,7 +152,35 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
                                     color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.bodySmall)
                             }
+                            attachments.filter { it.documentId == item.id }.forEach { attachment ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    TextButton(onClick = {
+                                        runCatching {
+                                            val file = DocumentAttachmentStore.resolvePrivateFile(context, attachment)
+                                            val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                                            val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, attachment.mimeType)
+                                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            context.startActivity(intent)
+                                        }.onFailure {
+                                            Toast.makeText(context, "نمایشگر سازگار برای این فایل پیدا نشد.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }) { Text(attachment.displayName) }
+                                    TextButton(onClick = {
+                                        scope.launch {
+                                            runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    DocumentAttachmentStore.deletePrivateFile(context, attachment)
+                                                    attachmentDao.deleteById(attachment.id)
+                                                }
+                                            }.onFailure {
+                                                Toast.makeText(context, "حذف پیوست انجام نشد.", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    }) { Text("حذف پیوست") }
+                                }
+                            }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                TextButton(onClick = { attachmentTarget = item.id; attachmentPicker.launch(arrayOf("application/pdf", "image/jpeg", "image/png", "image/webp")) }) { Text("افزودن پیوست") }
                                 TextButton(onClick = { edit(item) }) { Text("ویرایش") }
                                 TextButton(onClick = {
                                     scope.launch {
@@ -169,7 +226,7 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
                     OutlinedTextField(notes, { notes = it }, label = { Text("یادداشت") }, minLines = 2,
                         modifier = Modifier.fillMaxWidth())
                     validation?.let { message -> Text(message, color = MaterialTheme.colorScheme.error) }
-                    Text("پیوست فایل هنوز اضافه نشده است؛ یادآوری انقضا با اعلان محلی زمان‌بندی می‌شود.",
+                    Text("فایل‌های PDF و تصویر تا سقف ۲۰ مگابایت در فضای خصوصی برنامه ذخیره می‌شوند.",
                         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
                 }
             },
