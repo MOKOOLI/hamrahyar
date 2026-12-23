@@ -76,6 +76,22 @@ class BackupArchiveCodecTest {
     }
 
     @Test
+    fun rejectsAttachmentWithValidChecksumButInvalidMimeSignature() = withTempDirectory { root ->
+        val databaseBytes = "database-fixture".toByteArray()
+        val invalidPdfBytes = "not-a-pdf-payload".toByteArray()
+        val storedName = UUID.randomUUID().toString() + ".pdf"
+        val manifest = manifest(databaseBytes, storedName, invalidPdfBytes, "application/pdf")
+        val archive = File(root, "invalid-signature.zip")
+        writeZip(archive, manifest, databaseBytes, storedName to invalidPdfBytes)
+        val staging = File(root, "staging")
+
+        val result = runCatching { BackupArchiveCodec.extract(archive, staging) }
+
+        assertTrue(result.isFailure)
+        assertFalse(staging.exists())
+    }
+
+    @Test
     fun rejectsMissingAttachmentEntry() = withTempDirectory { root ->
         val databaseBytes = "database-fixture".toByteArray()
         val attachmentBytes = "%PDF-1.7".toByteArray()
