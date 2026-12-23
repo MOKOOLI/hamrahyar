@@ -36,6 +36,7 @@ import ir.hamrahyar.app.calendar.PersianDateFormatter
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import ir.hamrahyar.app.data.VehicleEntity
 import ir.hamrahyar.app.data.VehicleMaintenanceEntity
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,6 +64,9 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
     var serviceAmount by remember { mutableStateOf("") }
     var serviceDueKm by remember { mutableStateOf("") }
     var serviceNotes by remember { mutableStateOf("") }
+    var formError by remember { mutableStateOf<String?>(null) }
+    var operationBusy by remember { mutableStateOf(false) }
+    var operationMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(vehicles) {
         if (selectedId == null || vehicles.none { it.id == selectedId }) {
@@ -78,14 +82,24 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
             Text("مدیریت خودرو", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             TextButton(onClick = onBack) { Text("بازگشت") }
         }
+        operationMessage?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(onClick = { showVehicleForm = true }, modifier = Modifier.weight(1f)) { Text("خودرو") }
+            Button(onClick = {
+                formError = null
+                showVehicleForm = true
+            }, modifier = Modifier.weight(1f)) { Text("خودرو") }
             OutlinedButton(enabled = selected != null, onClick = {
+                formError = null
                 readingKm = selected?.currentOdometerKm?.toString() ?: ""
                 readingNote = ""
                 showOdometerForm = true
             }, modifier = Modifier.weight(1f)) { Text("کیلومتر") }
-            OutlinedButton(enabled = selected != null, onClick = { showMaintenanceForm = true }, modifier = Modifier.weight(1f)) { Text("سرویس") }
+            OutlinedButton(enabled = selected != null, onClick = {
+                formError = null
+                showMaintenanceForm = true
+            }, modifier = Modifier.weight(1f)) { Text("سرویس") }
         }
         if (vehicles.isEmpty()) {
             Card(shape = RoundedCornerShape(16.dp)) {
@@ -94,9 +108,7 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
             }
         } else {
             LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                item {
-                    Text("خودروهای من", style = MaterialTheme.typography.titleMedium)
-                }
+                item { Text("خودروهای من", style = MaterialTheme.typography.titleMedium) }
                 items(vehicles, key = { it.id }) { vehicle ->
                     Card(shape = RoundedCornerShape(14.dp)) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -116,17 +128,14 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
                     }
                 }
                 if (selected != null) {
-                    item {
-                        Text("تاریخچه کارکرد — ${selected.displayName}", style = MaterialTheme.typography.titleMedium)
-                    }
+                    item { Text("تاریخچه کارکرد — ${selected.displayName}", style = MaterialTheme.typography.titleMedium) }
                     if (history.isEmpty()) item { Text("هنوز کیلومتری ثبت نشده است.") }
                     items(history, key = { "odo-${it.id}" }) { entry ->
                         Card(shape = RoundedCornerShape(12.dp)) {
                             Column(Modifier.fillMaxWidth().padding(12.dp)) {
                                 Text("${entry.odometerKm.toPersianDigits()} کیلومتر")
                                 if (entry.note.isNotBlank()) Text(entry.note, style = MaterialTheme.typography.bodySmall)
-                                Text(PersianDateFormatter.format(entry.recordedAtMillis),
-                                    style = MaterialTheme.typography.labelSmall)
+                                Text(PersianDateFormatter.format(entry.recordedAtMillis), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -134,8 +143,24 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
                     if (maintenance.isEmpty()) item { Text("هنوز سرویس یا تعمیری ثبت نشده است.") }
                     items(maintenance, key = { "service-${it.id}" }) { item ->
                         MaintenanceCard(item = item, onRecordExpense = {
-                            scope.launch(Dispatchers.IO) { database.recordVehicleMaintenanceExpense(item.id) }
-                        })
+                            scope.launch {
+                                operationBusy = true
+                                operationMessage = null
+                                try {
+                                    val recorded = withContext(Dispatchers.IO) {
+                                        database.recordVehicleMaintenanceExpense(item.id)
+                                    }
+                                    operationMessage = if (recorded) "هزینه با موفقیت در دفتر مالی ثبت شد."
+                                        else "هزینه ثبت نشد؛ ممکن است قبلاً ثبت شده یا مبلغ/خودرو معتبر نباشد."
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    operationMessage = "ثبت هزینه ناموفق بود. اطلاعات قبلی حفظ شده‌اند؛ دوباره تلاش کن."
+                                } finally {
+                                    operationBusy = false
+                                }
+                            }
+                        }, busy = operationBusy)
                     }
                 }
             }
@@ -143,7 +168,7 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
     }
 
     if (showVehicleForm) {
-        AlertDialog(onDismissRequest = { showVehicleForm = false },
+        AlertDialog(onDismissRequest = { if (!operationBusy) showVehicleForm = false },
             title = { Text("افزودن خودرو") },
             text = {
                 Column(modifier = Modifier.heightIn(max = dialogFormMaxHeight).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -153,27 +178,39 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
                     OutlinedTextField(year, { year = it.normalizeDigits().filter(Char::isDigit) }, label = { Text("سال ساخت") }, singleLine = true)
                     OutlinedTextField(plate, { plate = it }, label = { Text("شماره پلاک") }, singleLine = true)
                     OutlinedTextField(initialKm, { initialKm = it.normalizeDigits().filter(Char::isDigit) }, label = { Text("کارکرد فعلی (کیلومتر)") }, singleLine = true)
+                    formError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
             },
             confirmButton = {
-                Button(enabled = vehicleName.isNotBlank() && (initialKm.toLongOrNull() ?: -1L) >= 0L,
+                Button(enabled = !operationBusy && vehicleName.isNotBlank() && (initialKm.toLongOrNull() ?: -1L) >= 0L,
                     onClick = {
-                        val km = initialKm.toLongOrNull() ?: 0L
-                        scope.launch(Dispatchers.IO) {
-                            val id = database.createVehicle(VehicleEntity(displayName = vehicleName.trim(),
-                                make = make.trim(), model = model.trim(), modelYear = year.toIntOrNull(),
-                                plateNumber = plate.trim(), currentOdometerKm = km))
-                            withContext(Dispatchers.Main) { selectedId = id }
+                        scope.launch {
+                            operationBusy = true
+                            formError = null
+                            try {
+                                val id = withContext(Dispatchers.IO) {
+                                    database.createVehicle(VehicleEntity(displayName = vehicleName.trim(),
+                                        make = make.trim(), model = model.trim(), modelYear = year.toIntOrNull(),
+                                        plateNumber = plate.trim(), currentOdometerKm = initialKm.toLongOrNull() ?: 0L))
+                                }
+                                selectedId = id
+                                vehicleName = ""; make = ""; model = ""; year = ""; plate = ""; initialKm = "0"
+                                showVehicleForm = false
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                formError = "ذخیره خودرو انجام نشد. اطلاعات واردشده پاک نشده‌اند؛ دوباره تلاش کن."
+                            } finally {
+                                operationBusy = false
+                            }
                         }
-                        vehicleName = ""; make = ""; model = ""; year = ""; plate = ""; initialKm = "0"
-                        showVehicleForm = false
-                    }) { Text("ذخیره خودرو") }
+                    }) { Text(if (operationBusy) "در حال ذخیره…" else "ذخیره خودرو") }
             },
-            dismissButton = { TextButton(onClick = { showVehicleForm = false }) { Text("انصراف") } })
+            dismissButton = { TextButton(enabled = !operationBusy, onClick = { showVehicleForm = false }) { Text("انصراف") } })
     }
 
     if (showOdometerForm && selected != null) {
-        AlertDialog(onDismissRequest = { showOdometerForm = false },
+        AlertDialog(onDismissRequest = { if (!operationBusy) showOdometerForm = false },
             title = { Text("ثبت کیلومتر جدید") },
             text = {
                 Column(modifier = Modifier.heightIn(max = dialogFormMaxHeight).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -181,21 +218,36 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
                         label = { Text("کیلومتر فعلی") }, singleLine = true)
                     OutlinedTextField(readingNote, { readingNote = it }, label = { Text("یادداشت (اختیاری)") })
                     Text("عدد جدید نباید از کارکرد قبلی کمتر باشد.", style = MaterialTheme.typography.bodySmall)
+                    formError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
             },
             confirmButton = {
-                Button(enabled = (readingKm.toLongOrNull() ?: -1L) >= selected.currentOdometerKm,
+                Button(enabled = !operationBusy && (readingKm.toLongOrNull() ?: -1L) >= selected.currentOdometerKm,
                     onClick = {
-                        val value = readingKm.toLongOrNull() ?: selected.currentOdometerKm
-                        scope.launch(Dispatchers.IO) { database.addVehicleOdometerReading(selected.id, value, note = readingNote) }
-                        showOdometerForm = false
-                    }) { Text("ثبت کارکرد") }
+                        scope.launch {
+                            operationBusy = true
+                            formError = null
+                            try {
+                                val saved = withContext(Dispatchers.IO) {
+                                    database.addVehicleOdometerReading(selected.id, readingKm.toLongOrNull() ?: selected.currentOdometerKm, note = readingNote)
+                                }
+                                if (saved) showOdometerForm = false
+                                else formError = "کارکرد ثبت نشد؛ مقدار جدید باید معتبر و کمتر از کارکرد ثبت‌شده نباشد."
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                formError = "ثبت کیلومتر ناموفق بود. اطلاعات واردشده حفظ شده‌اند."
+                            } finally {
+                                operationBusy = false
+                            }
+                        }
+                    }) { Text(if (operationBusy) "در حال ثبت…" else "ثبت کارکرد") }
             },
-            dismissButton = { TextButton(onClick = { showOdometerForm = false }) { Text("انصراف") } })
+            dismissButton = { TextButton(enabled = !operationBusy, onClick = { showOdometerForm = false }) { Text("انصراف") } })
     }
 
     if (showMaintenanceForm && selected != null) {
-        AlertDialog(onDismissRequest = { showMaintenanceForm = false },
+        AlertDialog(onDismissRequest = { if (!operationBusy) showMaintenanceForm = false },
             title = { Text("ثبت سرویس یا تعمیر") },
             text = {
                 Column(modifier = Modifier.heightIn(max = dialogFormMaxHeight).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -206,29 +258,42 @@ fun VehicleHubScreen(database: HamrahYarDatabase, onBack: () -> Unit) {
                     OutlinedTextField(serviceDueKm, { serviceDueKm = it.normalizeDigits().filter(Char::isDigit) },
                         label = { Text("یادآوری در کیلومتر (اختیاری)") }, singleLine = true)
                     OutlinedTextField(serviceNotes, { serviceNotes = it }, label = { Text("توضیحات") }, minLines = 2)
+                    formError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
                 }
             },
             confirmButton = {
-                Button(enabled = serviceTitle.isNotBlank() &&
+                Button(enabled = !operationBusy && serviceTitle.isNotBlank() &&
                     (serviceAmount.isBlank() || (serviceAmount.toLongOrNull() ?: 0L) > 0L) &&
                     (serviceDueKm.isBlank() || serviceDueKm.toLongOrNull() != null),
                     onClick = {
-                        val record = VehicleMaintenanceEntity(vehicleId = selected.id, title = serviceTitle.trim(),
-                            category = serviceCategory.trim().ifBlank { "سرویس" },
-                            performedAtMillis = System.currentTimeMillis(), odometerKm = selected.currentOdometerKm,
-                            amountToman = serviceAmount.toLongOrNull(), dueOdometerKm = serviceDueKm.toLongOrNull(),
-                            notes = serviceNotes.trim())
-                        scope.launch(Dispatchers.IO) { dao.insertMaintenance(record) }
-                        serviceTitle = ""; serviceCategory = "سرویس دوره‌ای"; serviceAmount = ""; serviceDueKm = ""; serviceNotes = ""
-                        showMaintenanceForm = false
-                    }) { Text("ذخیره سابقه") }
+                        scope.launch {
+                            operationBusy = true
+                            formError = null
+                            try {
+                                val record = VehicleMaintenanceEntity(vehicleId = selected.id, title = serviceTitle.trim(),
+                                    category = serviceCategory.trim().ifBlank { "سرویس" },
+                                    performedAtMillis = System.currentTimeMillis(), odometerKm = selected.currentOdometerKm,
+                                    amountToman = serviceAmount.toLongOrNull(), dueOdometerKm = serviceDueKm.toLongOrNull(),
+                                    notes = serviceNotes.trim())
+                                withContext(Dispatchers.IO) { dao.insertMaintenance(record) }
+                                serviceTitle = ""; serviceCategory = "سرویس دوره‌ای"; serviceAmount = ""; serviceDueKm = ""; serviceNotes = ""
+                                showMaintenanceForm = false
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                formError = "ذخیره سابقه ناموفق بود. اطلاعات واردشده حفظ شده‌اند؛ دوباره تلاش کن."
+                            } finally {
+                                operationBusy = false
+                            }
+                        }
+                    }) { Text(if (operationBusy) "در حال ذخیره…" else "ذخیره سابقه") }
             },
-            dismissButton = { TextButton(onClick = { showMaintenanceForm = false }) { Text("انصراف") } })
+            dismissButton = { TextButton(enabled = !operationBusy, onClick = { showMaintenanceForm = false }) { Text("انصراف") } })
     }
 }
 
 @Composable
-private fun MaintenanceCard(item: VehicleMaintenanceEntity, onRecordExpense: () -> Unit) {
+private fun MaintenanceCard(item: VehicleMaintenanceEntity, onRecordExpense: () -> Unit, busy: Boolean) {
     Card(shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleSmall)
@@ -238,7 +303,7 @@ private fun MaintenanceCard(item: VehicleMaintenanceEntity, onRecordExpense: () 
             if (item.dueOdometerKm != null) Text("موعد بعدی: ${item.dueOdometerKm.toPersianDigits()} کیلومتر", style = MaterialTheme.typography.bodySmall)
             if (item.notes.isNotBlank()) Text(item.notes, style = MaterialTheme.typography.bodySmall)
             if (item.amountToman != null && item.amountToman > 0L) {
-                TextButton(enabled = item.financialExpenseId == null, onClick = onRecordExpense) {
+                TextButton(enabled = item.financialExpenseId == null && !busy, onClick = onRecordExpense) {
                     Text(if (item.financialExpenseId == null) "ثبت هزینه در دفتر مالی" else "هزینه در دفتر مالی ثبت شده")
                 }
             }
