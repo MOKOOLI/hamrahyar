@@ -198,7 +198,7 @@ object DatabaseBackup {
         }
     }
 
-    private fun rejectRawBackupWithMissingAttachments(file: File) {
+    internal fun rejectRawBackupWithMissingAttachments(file: File) {
         if (sqliteVersion(file) < LATEST_DATABASE_VERSION) return
         val backup = SQLiteDatabase.openDatabase(
             file.absolutePath, null, SQLiteDatabase.OPEN_READONLY
