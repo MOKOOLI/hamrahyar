@@ -91,7 +91,8 @@ object ReminderScheduler {
         rule: PersianRepeatRule,
         message: String,
         anchorDay: Int,
-        anchorMonth: Int
+        anchorMonth: Int,
+        existingWorkPolicy: ExistingWorkPolicy
     ) {
         val delay = (dueAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
         val tag = "recurring-reminder-$reminderId"
