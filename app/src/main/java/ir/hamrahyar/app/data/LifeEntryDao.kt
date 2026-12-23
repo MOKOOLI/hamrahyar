@@ -17,6 +17,9 @@ interface LifeEntryDao {
     @Query("SELECT * FROM life_entries ORDER BY isDone ASC, dueAtMillis ASC, createdAtMillis DESC")
     fun observeAll(): Flow<List<LifeEntryEntity>>
 
+    @Query("SELECT * FROM life_entries WHERE isDone = 0 AND dueAtMillis IS NOT NULL")
+    suspend fun getPendingReminders(): List<LifeEntryEntity>
+
     @Insert
     suspend fun insert(entry: LifeEntryEntity): Long
 
