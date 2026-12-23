@@ -386,4 +386,48 @@ class LifeEntryMigrationTest {
             context.deleteDatabase("migration-v17-task-audio-test.db")
         }
     }
+    @Test
+    fun migrationEighteenToNineteenAddsLifeEntryCustomSoundUriWithoutChangingExistingRows() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val callback = object : SupportSQLiteOpenHelper.Callback(18) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE life_entries (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        module TEXT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL,
+                        amountToman INTEGER, dueAtMillis INTEGER, isDone INTEGER NOT NULL,
+                        repeatIntervalDays INTEGER, reminderType TEXT NOT NULL,
+                        createdAtMillis INTEGER NOT NULL, reminderSound TEXT NOT NULL,
+                        reminderVibration TEXT NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    INSERT INTO life_entries
+                    (id,module,title,details,isDone,createdAtMillis,reminderType,reminderSound,reminderVibration)
+                    VALUES (42,'سلامت و یادآوری','یادآور قبلی','',0,1800000000000,'health','alarm','short')
+                """.trimIndent())
+            }
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+        }
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name("migration-v18-life-audio-test.db").callback(callback).build()
+        )
+        try {
+            val db = helper.writableDatabase
+            HamrahYarDatabase.MIGRATION_18_19.migrate(db)
+            db.query("SELECT id,title,reminderSound,reminderVibration,customSoundUri FROM life_entries WHERE id=42").use { cursor ->
+                check(cursor.moveToFirst()) { "رکورد قبلی یادآور حذف شده است" }
+                assertEquals(42L, cursor.getLong(0))
+                assertEquals("یادآور قبلی", cursor.getString(1))
+                assertEquals("alarm", cursor.getString(2))
+                assertEquals("short", cursor.getString(3))
+                assertTrue(cursor.isNull(4))
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase("migration-v18-life-audio-test.db")
+        }
+    }
+
 }

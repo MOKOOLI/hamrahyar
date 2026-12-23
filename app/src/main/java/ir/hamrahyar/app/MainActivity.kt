@@ -358,8 +358,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     LifeHubScreen(
                         database,
                         Modifier.weight(1f),
-                        onScheduleReminder = { id, title, due, message, interval, sound, vibration ->
-                            scheduleReminder(id, title, due, message, interval, sound, vibration)
+                        onScheduleReminder = { id, title, due, message, interval, sound, vibration, customUri ->
+                            scheduleReminder(id, title, due, message, interval, sound, vibration, customUri)
                         }
                     )
                 } else if (selectedTab == 4) {
@@ -495,7 +495,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                 else task.dueAtMillis?.let {
                                     scheduleReminder(task.id, task.title, it,
                                         soundPreset = task.reminderSound,
-                                        vibrationPattern = task.reminderVibration)
+                                        vibrationPattern = task.reminderVibration,
+                                        customSoundUri = task.customSoundUri)
                                 }
                             }, onDelete = {
                                 scope.launch(Dispatchers.IO) {
@@ -1075,7 +1076,7 @@ private const val LIFE_REMINDER_BASE = 1_000_000_000L
 private fun LifeHubScreen(
     database: HamrahYarDatabase,
     modifier: Modifier = Modifier,
-    onScheduleReminder: (Long, String, Long, String, Int?, String, String) -> Unit
+    onScheduleReminder: (Long, String, Long, String, Int?, String, String, String?) -> Unit
 ) {    val modules = listOf("اسناد و مدارک", "خانه و خانواده", "خودرو",
         "سلامت و یادآوری", "کار و تحصیل", "سفر و برنامه‌ریزی", "قبض‌ها و پرداخت‌های دوره‌ای")
     var selectedModule by remember { mutableStateOf(modules.first()) }
@@ -1102,8 +1103,16 @@ private fun LifeHubScreen(
     var reminderTypeMenuExpanded by remember { mutableStateOf(false) }
     var selectedReminderSound by remember { mutableStateOf(ReminderAudioSettings.SOUND_NOTIFICATION) }
     var selectedReminderVibration by remember { mutableStateOf(ReminderAudioSettings.VIBRATION_DEFAULT) }
+    var selectedCustomSoundUri by remember { mutableStateOf<String?>(null) }
     var reminderSoundMenuExpanded by remember { mutableStateOf(false) }
     var reminderVibrationMenuExpanded by remember { mutableStateOf(false) }
+    val lifeHubAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                .onSuccess { selectedCustomSoundUri = uri.toString(); selectedReminderSound = ReminderAudioSettings.SOUND_CUSTOM }
+                .onFailure { Toast.makeText(context, "دسترسی پایدار به فایل صوتی ممکن نشد.", Toast.LENGTH_LONG).show() }
+        }
+    }
     val exportBackup = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
@@ -1188,7 +1197,7 @@ private fun LifeHubScreen(
                                                     reminderId, entry.title, due,
                                                     ReminderType.fromKey(entry.reminderType).notificationMessage,
                                                     entry.repeatIntervalDays,
-                                                    entry.reminderSound, entry.reminderVibration
+                                                    entry.reminderSound, entry.reminderVibration, entry.customSoundUri
                                                 )
                                             }
                                         }
@@ -1412,6 +1421,11 @@ private fun LifeHubScreen(
                             })
                         }
                     }
+                    OutlinedButton(onClick = { lifeHubAudioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(selectedCustomSoundUri?.let { "فایل صوتی دلخواه انتخاب شده" } ?: "انتخاب فایل صوتی از گوشی")
+                    }
+                    OutlinedButton(onClick = { ReminderAudioSettings.preview(context, selectedReminderSound, selectedCustomSoundUri) }, modifier = Modifier.fillMaxWidth()) { Text("پیش‌شنیدن صدای یادآور") }
+                    OutlinedButton(onClick = { ReminderAudioSettings.previewVibration(context, selectedReminderVibration) }, modifier = Modifier.fillMaxWidth()) { Text("پیش‌نمایش لرزش") }
                 }
             },
             confirmButton = {
@@ -1423,7 +1437,8 @@ private fun LifeHubScreen(
                         details = details.trim(), amountToman = amount.toLongOrNull(), dueAtMillis = dueAt,
                         repeatIntervalDays = repeatIntervalDays,
                         reminderType = selectedReminderType.key,
-                        reminderSound = sound, reminderVibration = vibration)
+                        reminderSound = sound, reminderVibration = vibration,
+                        customSoundUri = selectedCustomSoundUri)
                     scope.launch {
                         val id = withContext(Dispatchers.IO) {
                             database.lifeEntryDao().insert(entry)
@@ -1432,7 +1447,7 @@ private fun LifeHubScreen(
                             onScheduleReminder(
                                 LIFE_REMINDER_BASE + id, entry.title, due,
                                 selectedReminderType.notificationMessage, entry.repeatIntervalDays,
-                                entry.reminderSound, entry.reminderVibration
+                                entry.reminderSound, entry.reminderVibration, entry.customSoundUri
                             )
                         }
                     }
@@ -1440,6 +1455,7 @@ private fun LifeHubScreen(
                     reminderType = ReminderType.GENERAL
                     selectedReminderSound = ReminderAudioSettings.SOUND_NOTIFICATION
                     selectedReminderVibration = ReminderAudioSettings.VIBRATION_DEFAULT
+                    selectedCustomSoundUri = null
                     showForm = false
                 }) { Text("ذخیره") }
             },
