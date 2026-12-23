@@ -32,6 +32,9 @@ interface DocumentDao {
     @Query("UPDATE documents SET expirationReminderNotifiedForMillis = :expirationAtMillis WHERE id = :id AND isArchived = 0 AND expirationAtMillis = :expirationAtMillis AND (expirationReminderNotifiedForMillis IS NULL OR expirationReminderNotifiedForMillis != :expirationAtMillis)")
     suspend fun markExpirationReminderNotified(id: Long, expirationAtMillis: Long): Int
 
+    @Query("UPDATE documents SET expirationReminderNotifiedForMillis = NULL WHERE id = :id AND expirationAtMillis = :expirationAtMillis AND expirationReminderNotifiedForMillis = :expirationAtMillis")
+    suspend fun clearExpirationReminderNotified(id: Long, expirationAtMillis: Long): Int
+
     @Query("UPDATE documents SET isArchived = 1, updatedAtMillis = :nowMillis WHERE id = :id AND isArchived = 0")
     suspend fun archive(id: Long, nowMillis: Long = System.currentTimeMillis()): Int
 }
