@@ -26,7 +26,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
     /** Creates at most one finance expense for the purchased items in a shopping list. */
     suspend fun recordShoppingExpense(listId: Long): Boolean = withTransaction {
         val list = shoppingDao().findList(listId) ?: return@withTransaction false
-        if (list.financialExpenseId != null) return@withTransaction false
+        if (list.isTemplate || list.isArchived || list.financialExpenseId != null) return@withTransaction false
         val purchased = shoppingDao().getItems(listId).filter { it.isPurchased }
         val total = ShoppingMath.total(purchased)
         if (total <= 0L) return@withTransaction false
