@@ -327,7 +327,8 @@ object DatabaseBackup {
     }
 
     internal fun rejectRawBackupWithMissingAttachments(file: File) {
-        if (sqliteVersion(file) < LATEST_DATABASE_VERSION) return
+        // Version 19 introduced document attachments; keep protecting them after the v20 schema bump.
+        if (sqliteVersion(file) < 19) return
         val backup = SQLiteDatabase.openDatabase(
             file.absolutePath, null, SQLiteDatabase.OPEN_READONLY
         )
