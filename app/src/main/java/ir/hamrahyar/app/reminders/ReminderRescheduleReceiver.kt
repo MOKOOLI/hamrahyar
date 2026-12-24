@@ -37,7 +37,8 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                         appContext, task.id, task.title, dueAt,
                         soundPreset = task.reminderSound,
                         vibrationPattern = task.reminderVibration,
-                        customSoundUri = task.customSoundUri
+                        customSoundUri = task.customSoundUri,
+                        customSoundFileName = task.customSoundFileName
                     )
                 }
                 database.documentDao().getActiveWithExpiration().forEach { document ->
@@ -60,13 +61,13 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                         ReminderScheduler.scheduleRecurring(
                             appContext, reminderId, entry.title, dueAt, intervalDays,
                             ReminderType.fromKey(entry.reminderType).notificationMessage,
-                            entry.reminderSound, entry.reminderVibration, entry.customSoundUri
+                            entry.reminderSound, entry.reminderVibration, entry.customSoundUri, entry.customSoundFileName
                         )
                     } else {
                         ReminderScheduler.schedule(
                             appContext, reminderId, entry.title, dueAt,
                             ReminderType.fromKey(entry.reminderType).notificationMessage,
-                            entry.reminderSound, entry.reminderVibration, entry.customSoundUri
+                            entry.reminderSound, entry.reminderVibration, entry.customSoundUri, entry.customSoundFileName
                         )
                     }
                 }
