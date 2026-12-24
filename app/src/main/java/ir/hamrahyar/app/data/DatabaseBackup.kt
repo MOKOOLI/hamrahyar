@@ -346,7 +346,7 @@ object DatabaseBackup {
                     rollbackDirectory = rollbackDirectory
                 )
                 HamrahYarDatabase.clearInstance()
-            } catch (rollbackFailure: BackupArchiveRestoreTransaction.RollbackFailedException) {
+            } catch (rollbackFailure: BackupArchiveMultiResourceTransaction.RollbackFailedException) {
                 preserveRollback = true
                 throw IllegalStateException(
                     rollbackFailure.message,
