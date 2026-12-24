@@ -140,7 +140,7 @@ class DatabaseBackupTest {
             database.taskDao().insert(
                 TaskEntity(
                     title = "یادآور دارای صدای خصوصی",
-                    customSoundFileName = ""${UUID.randomUUID()}.mp3"",
+                    customSoundFileName = "${UUID.randomUUID()}.mp3",
                     customSoundMimeType = "audio/mpeg",
                     customSoundSizeBytes = 128L,
                     customSoundSha256 = "a".repeat(64)
@@ -159,6 +159,67 @@ class DatabaseBackupTest {
                 "SQLite خام نباید وقتی صدای خصوصی یادآور به آن ارجاع دارد پذیرفته شود",
                 rejected.isFailure
             )
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+            backup.delete()
+        }
+    }
+
+
+    @Test
+    fun archiveAudioMetadataMustExactlyMatchTaskAndLifeEntryRows() = runBlocking {
+        val name = "archive-audio-metadata-${UUID.randomUUID()}.db"
+        val backup = File(context.cacheDir, "archive-audio-metadata-copy-${UUID.randomUUID()}.db")
+        val database = Room.databaseBuilder(context, HamrahYarDatabase::class.java, name).build()
+        try {
+            val taskAudio = BackupArchiveCodec.AudioRecord(
+                storedFileName = "${UUID.randomUUID()}.mp3",
+                mimeType = "audio/mpeg",
+                sizeBytes = 128L,
+                sha256 = "b".repeat(64)
+            )
+            val lifeAudio = BackupArchiveCodec.AudioRecord(
+                storedFileName = "${UUID.randomUUID()}.m4a",
+                mimeType = "audio/mp4",
+                sizeBytes = 256L,
+                sha256 = "c".repeat(64)
+            )
+            database.taskDao().insert(
+                TaskEntity(
+                    title = "صدای یادآور آزمون",
+                    customSoundFileName = taskAudio.storedFileName,
+                    customSoundMimeType = taskAudio.mimeType,
+                    customSoundSizeBytes = taskAudio.sizeBytes,
+                    customSoundSha256 = taskAudio.sha256
+                )
+            )
+            database.openHelper.writableDatabase.execSQL(
+                "INSERT INTO life_entries (module, title, details, isDone, reminderType, createdAtMillis, reminderSound, reminderVibration, customSoundFileName, customSoundMimeType, customSoundSizeBytes, customSoundSha256) " +
+                    "VALUES (?, ?, '', 0, 'general', 1, 'notification', 'default', ?, ?, ?, ?)",
+                arrayOf("خانه", "صدای هاب", lifeAudio.storedFileName, lifeAudio.mimeType, lifeAudio.sizeBytes, lifeAudio.sha256)
+            )
+            database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+                assertTrue(cursor.moveToFirst() && cursor.getInt(0) == 0)
+            }
+            database.close()
+            context.getDatabasePath(name).copyTo(backup, overwrite = true)
+
+            DatabaseBackup.validateBackup(context, backup)
+            DatabaseBackup.validateArchiveAudioMetadata(backup, listOf(taskAudio, lifeAudio))
+
+            val mismatch = runCatching {
+                DatabaseBackup.validateArchiveAudioMetadata(
+                    backup,
+                    listOf(taskAudio.copy(sizeBytes = taskAudio.sizeBytes + 1), lifeAudio)
+                )
+            }
+            assertTrue("تغییر اندازه صدای ثبت‌شده باید رد شود", mismatch.isFailure)
+
+            val missing = runCatching {
+                DatabaseBackup.validateArchiveAudioMetadata(backup, listOf(taskAudio))
+            }
+            assertTrue("حذف صدای ثبت‌شده از manifest باید رد شود", missing.isFailure)
         } finally {
             database.close()
             context.deleteDatabase(name)
