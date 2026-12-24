@@ -256,4 +256,35 @@ class DatabaseBackupTest {
             file.delete()
         }
     }
+
+    @Test
+    fun archiveRestorePreservesOrphanedUuidAttachmentsAndPrefersIncomingArchiveFiles() {
+        val token = UUID.randomUUID().toString()
+        val current = File(context.cacheDir, "attachments-current-$token")
+        val staged = File(context.cacheDir, "attachments-staged-$token")
+        val orphanedUuidName = "${UUID.randomUUID()}.pdf"
+        val unknownName = "legacy-unindexed-document.bin"
+        val archivedName = "${UUID.randomUUID()}.pdf"
+        try {
+            assertTrue(current.mkdirs())
+            assertTrue(staged.mkdirs())
+            File(current, orphanedUuidName).writeText("orphaned-user-document")
+            File(current, unknownName).writeText("legacy-user-document")
+            File(current, archivedName).writeText("old-local-copy")
+            File(staged, archivedName).writeText("incoming-archive-copy")
+
+            DatabaseBackup.preserveUnmanagedAttachmentFiles(
+                currentDirectory = current,
+                stagedDirectory = staged,
+                archivedFileNames = setOf(archivedName)
+            )
+
+            assertEquals("orphaned-user-document", File(staged, orphanedUuidName).readText())
+            assertEquals("legacy-user-document", File(staged, unknownName).readText())
+            assertEquals("incoming-archive-copy", File(staged, archivedName).readText())
+        } finally {
+            current.deleteRecursively()
+            staged.deleteRecursively()
+        }
+    }
 }
