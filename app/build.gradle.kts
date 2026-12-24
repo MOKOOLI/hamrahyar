@@ -5,9 +5,52 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// Release credentials are supplied only through the local environment or CI secrets.
+// Never commit a keystore, passwords, or signing properties to this repository.
+val releaseStoreFile = providers.environmentVariable("HAMRAHYAR_KEYSTORE_PATH").orNull
+val releaseStorePassword = providers.environmentVariable("HAMRAHYAR_KEYSTORE_PASSWORD").orNull
+val releaseKeyAlias = providers.environmentVariable("HAMRAHYAR_KEY_ALIAS").orNull
+val releaseKeyPassword = providers.environmentVariable("HAMRAHYAR_KEY_PASSWORD").orNull
+
+val validateReleaseSigning by tasks.registering {
+    doLast {
+        val missing = buildList {
+            if (releaseStoreFile.isNullOrBlank()) add("HAMRAHYAR_KEYSTORE_PATH")
+            if (releaseStorePassword.isNullOrBlank()) add("HAMRAHYAR_KEYSTORE_PASSWORD")
+            if (releaseKeyAlias.isNullOrBlank()) add("HAMRAHYAR_KEY_ALIAS")
+            if (releaseKeyPassword.isNullOrBlank()) add("HAMRAHYAR_KEY_PASSWORD")
+        }
+        check(missing.isEmpty()) {
+            "Release signing is not configured. Provide these environment variables: ${missing.joinToString()}."
+        }
+        check(file(releaseStoreFile!!).isFile) {
+            "Release keystore does not exist at HAMRAHYAR_KEYSTORE_PATH."
+        }
+    }
+}
+
+tasks.configureEach {
+    if (name == "preReleaseBuild") dependsOn(validateReleaseSigning)
+}
+
 android {
     namespace = "ir.hamrahyar.app"
     compileSdk = 35
+
+    signingConfigs {
+        create("release") {
+            if (!releaseStoreFile.isNullOrBlank()) storeFile = file(releaseStoreFile)
+            if (!releaseStorePassword.isNullOrBlank()) storePassword = releaseStorePassword
+            if (!releaseKeyAlias.isNullOrBlank()) keyAlias = releaseKeyAlias
+            if (!releaseKeyPassword.isNullOrBlank()) keyPassword = releaseKeyPassword
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
 
     defaultConfig {
         applicationId = "ir.hamrahyar.app"
