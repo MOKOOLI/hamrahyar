@@ -256,6 +256,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun HamrahYarApp(database: HamrahYarDatabase) {
     val context = LocalContext.current
+    val profilePrefs = remember { context.getSharedPreferences("hamrahyar_profile", Context.MODE_PRIVATE) }
+    var userName by remember { mutableStateOf(profilePrefs.getString("user_name", "") ?: "") }
+    var selectedTheme by remember { mutableStateOf(profilePrefs.getString("theme", "teal") ?: "teal") }
+    var showProfileSetup by remember { mutableStateOf(userName.isBlank()) }
     val tasks by database.taskDao().observeAll().collectAsState(initial = emptyList())
     val upcomingLifeEntries by database.lifeEntryDao().observePendingDue().collectAsState(initial = emptyList())
     val expiringDocuments by database.documentDao().observeExpiring(
@@ -329,10 +333,10 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
 
     MaterialTheme(
         colorScheme = lightColorScheme(
-            primary = Color(0xFF087F72),
+            primary = profilePrimaryColor(selectedTheme),
             onPrimary = Color.White,
-            primaryContainer = Color(0xFFD8F3ED),
-            onPrimaryContainer = Color(0xFF064B43),
+            primaryContainer = profilePrimaryContainerColor(selectedTheme),
+            onPrimaryContainer = profileOnPrimaryContainerColor(selectedTheme),
             secondary = Color(0xFF66558F),
             onSecondary = Color.White,
             secondaryContainer = Color(0xFFEDE7FA),
@@ -441,6 +445,9 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color(0xFF47736D)
                             )
+                            TextButton(onClick = { showProfileSetup = true }) {
+                                Text("ویرایش نام و رنگ‌بندی")
+                            }
                         }
                     }
                 }
@@ -473,7 +480,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
-                            "سلام، روزت بخیر 🌿",
+                            if (userName.isBlank()) "سلام، روزت بخیر 🌿" else "سلام $userName 👋",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -765,6 +772,19 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
             )
         }
     }
+    if (showProfileSetup) {
+        ProfileSetupDialog(
+            initialName = userName,
+            initialTheme = selectedTheme,
+            onDismiss = { if (userName.isNotBlank()) showProfileSetup = false },
+            onSave = { name, theme ->
+                profilePrefs.edit().putString("user_name", name).putString("theme", theme).apply()
+                userName = name
+                selectedTheme = theme
+                showProfileSetup = false
+            }
+        )
+    }
 }
 
 
@@ -819,6 +839,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     var category by remember { mutableStateOf("خوراک") }
     var transactionType by remember { mutableStateOf("هزینه") }
     var showBudgetDialog by remember { mutableStateOf(false) }
+    var showBudgetPlanner by remember { mutableStateOf(false) }
     var budgetCategory by remember { mutableStateOf("خوراک") }
     var budgetAmount by remember { mutableStateOf("") }
     var typeMenuExpanded by remember { mutableStateOf(false) }
@@ -827,6 +848,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
     Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text("مدیریت مالی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { showBudgetPlanner = true }) { Text("برنامه‌ریزی حقوق") }
             TextButton(onClick = { showShoppingHub = true }) { Text("فهرست خرید") }
             TextButton(onClick = { showVehicleHub = true }) { Text("خودرو") }
         }
@@ -996,6 +1018,16 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                 }) { Text("انصراف") }
             }
         )
+    }
+    if (showBudgetPlanner) {
+        Dialog(
+            onDismissRequest = { showBudgetPlanner = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                BudgetPlannerScreen(onBack = { showBudgetPlanner = false })
+            }
+        }
     }
     if (showVehicleHub) {
         Dialog(
