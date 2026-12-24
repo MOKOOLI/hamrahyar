@@ -282,6 +282,18 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     var pendingReminder by remember { mutableStateOf<PendingReminder?>(null) }
     var reminderPermissionDenied by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(0) }
+    val homeQuote = remember {
+        val quotePrefs = context.getSharedPreferences("hamrahyar_home_content", Context.MODE_PRIVATE)
+        val lastIndex = quotePrefs.getInt("last_quote_index", -1)
+        val nextIndex = nextInspirationalQuoteIndex(
+            lastIndex = lastIndex,
+            quoteCount = inspirationalQuotes.size,
+            randomIndex = kotlin.random.Random.nextInt(inspirationalQuotes.size)
+        )
+        quotePrefs.edit().putInt("last_quote_index", nextIndex).apply()
+        inspirationalQuotes[nextIndex]
+    }
+    val currentSeason = remember { currentPersianSeason(System.currentTimeMillis()) }
 
     val taskAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -479,17 +491,26 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         modifier = Modifier.fillMaxWidth().padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Text(
-                            if (userName.isBlank()) "سلام، روزت بخیر 🌿" else "سلام $userName 👋",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                if (userName.isBlank()) "سلام، روزت بخیر 🌿" else "سلام $userName 👋",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            SeasonCornerBadge(currentSeason)
+                        }
                         Text(
                             "امروز را با آرامش و برنامه‌ریزی پیش ببر.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color(0xFFE0F4EF)
                         )
+                        SeasonalQuoteCard(homeQuote)
                         OccasionHighlightCard()
                     }
                 }
