@@ -9,9 +9,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,14 +100,14 @@ fun MarketHubScreen(modifier: Modifier = Modifier) {
                             }
                         }
                         Text("هشدارهای این بورس", fontWeight = FontWeight.Medium)
-                        AlertToggle("۱۵ دقیقه پیش از شروع", alert.preOpenMinutes != null) {
-                            update(market, alert.copy(preOpenMinutes = if (it) 15 else null))
+                        AdvanceAlertPicker("پیش از شروع", alert.preOpenMinutes) {
+                            update(market, alert.copy(preOpenMinutes = it))
                         }
                         AlertToggle("شروع هر جلسه", alert.notifySessionOpen) {
                             update(market, alert.copy(notifySessionOpen = it))
                         }
-                        AlertToggle("۱۵ دقیقه پیش از پایان", alert.preCloseMinutes != null) {
-                            update(market, alert.copy(preCloseMinutes = if (it) 15 else null))
+                        AdvanceAlertPicker("پیش از پایان", alert.preCloseMinutes) {
+                            update(market, alert.copy(preCloseMinutes = it))
                         }
                         AlertToggle("پایان هر جلسه", alert.notifySessionClose) {
                             update(market, alert.copy(notifySessionClose = it))
@@ -118,13 +120,35 @@ fun MarketHubScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun AlertToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun AdvanceAlertPicker(
+    label: String,
+    selectedMinutes: Int?,
+    onSelect: (Int?) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val options = listOf<Int?>(null, 5, 10, 15, 30, 60)
+    val selectedLabel = selectedMinutes?.let { "$it دقیقه" } ?: "خاموش"
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        androidx.compose.material3.Box {
+            TextButton(onClick = { expanded = true }) {
+                Text(selectedLabel)
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option?.let { "$it دقیقه" } ?: "خاموش") },
+                        onClick = {
+                            expanded = false
+                            onSelect(option)
+                        }
+                    )
+                }
+            }
+        }
     }
 }

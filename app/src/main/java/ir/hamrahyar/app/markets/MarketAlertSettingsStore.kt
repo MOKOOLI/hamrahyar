@@ -19,8 +19,8 @@ object MarketAlertSettingsStore {
         return MarketId.entries.associateWith { market ->
             val prefix = market.name.lowercase()
             MarketAlertPreferences(
-                preOpenMinutes = if (prefs.getBoolean("$prefix.pre_open", true)) 15 else null,
-                preCloseMinutes = if (prefs.getBoolean("$prefix.pre_close", true)) 15 else null,
+                preOpenMinutes = prefs.getInt("$prefix.pre_open_minutes", 15).takeIf { it in 1..180 },
+                preCloseMinutes = prefs.getInt("$prefix.pre_close_minutes", 15).takeIf { it in 1..180 },
                 notifySessionOpen = prefs.getBoolean("$prefix.open", false),
                 notifySessionClose = prefs.getBoolean("$prefix.close", false)
             )
@@ -30,8 +30,8 @@ object MarketAlertSettingsStore {
     fun save(context: Context, market: MarketId, value: MarketAlertPreferences) {
         val prefix = market.name.lowercase()
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
-            .putBoolean("$prefix.pre_open", value.preOpenMinutes != null)
-            .putBoolean("$prefix.pre_close", value.preCloseMinutes != null)
+            .putInt("$prefix.pre_open_minutes", value.preOpenMinutes ?: -1)
+            .putInt("$prefix.pre_close_minutes", value.preCloseMinutes ?: -1)
             .putBoolean("$prefix.open", value.notifySessionOpen)
             .putBoolean("$prefix.close", value.notifySessionClose)
             .apply()
@@ -46,12 +46,14 @@ object MarketAlertSettingsStore {
 
     fun reschedule(context: Context, now: Instant = Instant.now(), days: Int = 14): Int {
         val storage = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        storage.getStringSet(SCHEDULED_IDS, emptySet()).orEmpty().forEach { raw ->
-            raw.toLongOrNull()?.let { ReminderScheduler.cancel(context, it) }
-        }
+        val previousIds = storage.getStringSet(SCHEDULED_IDS, emptySet()).orEmpty()
+            .mapNotNull { it.toLongOrNull() }.toSet()
         val preferences = loadAll(context)
         val events = MarketAlertPlanner.upcoming(now, days, preferences)
         val ids = events.map { stableReminderId(it.stableKey) }.toSet()
+        // Cancel only obsolete work. Current IDs are replaced atomically by schedule()
+        // using ExistingWorkPolicy.REPLACE; cancelling them first can race with enqueue. 
+        (previousIds - ids).forEach { ReminderScheduler.cancel(context, it) }
         events.forEach { event ->
             val minutes = when (event.kind) {
                 MarketAlertKind.PRE_OPEN -> preferences[event.market]?.preOpenMinutes
