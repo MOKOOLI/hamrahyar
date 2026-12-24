@@ -58,11 +58,10 @@ object DatabaseBackup {
                 }
                 val audioRecordsByName = linkedMapOf<String, BackupArchiveCodec.AudioRecord>()
                 listOf("tasks", "life_entries").forEach { table ->
-                    sqlite.rawQuery(
+                    sqlite.query(
                         "SELECT customSoundUri, customSoundFileName, customSoundMimeType, " +
                             "customSoundSizeBytes, customSoundSha256 FROM $table " +
-                            "WHERE customSoundUri IS NOT NULL OR customSoundFileName IS NOT NULL",
-                        null
+                            "WHERE customSoundUri IS NOT NULL OR customSoundFileName IS NOT NULL"
                     ).use { cursor ->
                         while (cursor.moveToNext()) {
                             val fileName = cursor.getString(1)
