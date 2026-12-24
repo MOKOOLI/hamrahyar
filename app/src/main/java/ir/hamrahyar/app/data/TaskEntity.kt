@@ -14,5 +14,9 @@ data class TaskEntity(
     val createdAt: Long = System.currentTimeMillis(),
     val reminderSound: String = "notification",
     val reminderVibration: String = "default",
-    val customSoundUri: String? = null
+    val customSoundUri: String? = null,
+    val customSoundFileName: String? = null,
+    val customSoundMimeType: String? = null,
+    val customSoundSizeBytes: Long? = null,
+    val customSoundSha256: String? = null
 )

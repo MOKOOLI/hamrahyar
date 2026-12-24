@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import java.io.File
 import java.util.UUID
 
-@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class, ScheduledCommunicationEntity::class, DocumentEntity::class, DocumentAttachmentEntity::class, ShoppingListEntity::class, ShoppingItemEntity::class, VehicleEntity::class, VehicleOdometerEntryEntity::class, VehicleMaintenanceEntity::class], version = 19, exportSchema = false)
+@Database(entities = [TaskEntity::class, ExpenseEntity::class, BudgetEntity::class, ObligationEntity::class, ObligationPaymentEntity::class, LifeEntryEntity::class, ScheduledCommunicationEntity::class, DocumentEntity::class, DocumentAttachmentEntity::class, ShoppingListEntity::class, ShoppingItemEntity::class, VehicleEntity::class, VehicleOdometerEntryEntity::class, VehicleMaintenanceEntity::class], version = 20, exportSchema = false)
 abstract class HamrahYarDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
     abstract fun expenseDao(): ExpenseDao
@@ -367,6 +367,19 @@ abstract class HamrahYarDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN customSoundFileName TEXT")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN customSoundMimeType TEXT")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN customSoundSizeBytes INTEGER")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN customSoundSha256 TEXT")
+                db.execSQL("ALTER TABLE life_entries ADD COLUMN customSoundFileName TEXT")
+                db.execSQL("ALTER TABLE life_entries ADD COLUMN customSoundMimeType TEXT")
+                db.execSQL("ALTER TABLE life_entries ADD COLUMN customSoundSizeBytes INTEGER")
+                db.execSQL("ALTER TABLE life_entries ADD COLUMN customSoundSha256 TEXT")
+            }
+        }
+
         /** Validates Room's generated schema on an isolated copy, never on the live database. */
         internal fun validateBackupSchema(context: Context, backupFile: File) {
             val name = "hamrahyar-validation-${UUID.randomUUID()}.db"
@@ -380,7 +393,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
                 name
             ).addMigrations(
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
-                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19
+                MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20
             ).build()
 
             try {
@@ -405,7 +418,7 @@ abstract class HamrahYarDatabase : RoomDatabase() {
                     context.applicationContext,
                     HamrahYarDatabase::class.java,
                     "hamrahyar.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20)
                     .build().also { INSTANCE = it }
             }
     }

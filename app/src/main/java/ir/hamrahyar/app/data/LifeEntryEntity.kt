@@ -18,5 +18,9 @@ data class LifeEntryEntity(
     val createdAtMillis: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "'notification'") val reminderSound: String = "notification",
     @ColumnInfo(defaultValue = "'default'") val reminderVibration: String = "default",
-    val customSoundUri: String? = null
+    val customSoundUri: String? = null,
+    val customSoundFileName: String? = null,
+    val customSoundMimeType: String? = null,
+    val customSoundSizeBytes: Long? = null,
+    val customSoundSha256: String? = null
 )
