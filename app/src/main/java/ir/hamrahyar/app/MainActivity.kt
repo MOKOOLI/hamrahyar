@@ -97,6 +97,9 @@ import ir.hamrahyar.app.shopping.ShoppingHubScreen
 import ir.hamrahyar.app.vehicles.VehicleHubScreen
 import ir.hamrahyar.app.documents.DocumentExpirationScheduler
 import ir.hamrahyar.app.reminders.ReminderType
+import ir.hamrahyar.app.reminders.detailsFieldLabel
+import ir.hamrahyar.app.reminders.detailsGuidance
+import ir.hamrahyar.app.reminders.amountFieldLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
