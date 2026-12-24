@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import ir.hamrahyar.app.documents.DocumentAttachmentStore
+import ir.hamrahyar.app.reminders.ReminderAudioStore
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -22,6 +23,7 @@ object DatabaseBackup {
         destination: Uri,
         password: CharArray? = null
     ) = DocumentAttachmentStore.storageMutex.withLock {
+        ReminderAudioStore.withStorageLock {
         var destinationWriteStarted = false
         var archive: File? = null
         var encryptedArchive: File? = null
@@ -97,6 +99,7 @@ object DatabaseBackup {
             archive?.delete()
             encryptedArchive?.delete()
         }
+        }
     }
 
     internal fun cleanupCreatedDestinationAfterPreWriteFailure(
@@ -165,10 +168,12 @@ object DatabaseBackup {
                 decrypted
             } else temp
             DocumentAttachmentStore.storageMutex.withLock {
-                if (isArchive(restoreSource)) {
-                    restoreArchive(context, database, restoreSource)
-                } else {
-                    restoreSqlite(context, database, restoreSource)
+                ReminderAudioStore.withStorageLock {
+                    if (isArchive(restoreSource)) {
+                        restoreArchive(context, database, restoreSource)
+                    } else {
+                        restoreSqlite(context, database, restoreSource)
+                    }
                 }
             }
         } finally {
