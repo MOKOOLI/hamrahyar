@@ -287,4 +287,35 @@ class DatabaseBackupTest {
             staged.deleteRecursively()
         }
     }
+
+    @Test
+    fun archiveRestorePreservesOrphanedAudioFilesAndPrefersIncomingArchiveFiles() {
+        val token = UUID.randomUUID().toString()
+        val current = File(context.cacheDir, "audio-current-$token")
+        val staged = File(context.cacheDir, "audio-staged-$token")
+        val orphanedName = "${UUID.randomUUID()}.mp3"
+        val legacyName = "legacy-unindexed-audio.bin"
+        val archivedName = "${UUID.randomUUID()}.m4a"
+        try {
+            assertTrue(current.mkdirs())
+            assertTrue(staged.mkdirs())
+            File(current, orphanedName).writeText("orphaned-private-audio")
+            File(current, legacyName).writeText("legacy-private-audio")
+            File(current, archivedName).writeText("old-local-audio")
+            File(staged, archivedName).writeText("incoming-archive-audio")
+
+            DatabaseBackup.preserveUnmanagedAudioFiles(
+                currentDirectory = current,
+                stagedDirectory = staged,
+                archivedNames = setOf(archivedName)
+            )
+
+            assertEquals("orphaned-private-audio", File(staged, orphanedName).readText())
+            assertEquals("legacy-private-audio", File(staged, legacyName).readText())
+            assertEquals("incoming-archive-audio", File(staged, archivedName).readText())
+        } finally {
+            current.deleteRecursively()
+            staged.deleteRecursively()
+        }
+    }
 }
