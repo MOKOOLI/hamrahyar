@@ -13,6 +13,12 @@ class ReminderAudioStoreTest {
         assertFalse(ReminderAudioStore.isSafeStoredFileName("123e4567-e89b-12d3-a456-426614174000.exe"))
     }
 
+    @Test fun acceptsOnlyGeneratedTemporaryAudioNames() {
+        assertTrue(ReminderAudioStore.isSafeTemporaryStoredFileName(".123e4567-e89b-12d3-a456-426614174000.mp3.tmp"))
+        assertFalse(ReminderAudioStore.isSafeTemporaryStoredFileName("../outside.mp3.tmp"))
+        assertFalse(ReminderAudioStore.isSafeTemporaryStoredFileName("123e4567-e89b-12d3-a456-426614174000.mp3.tmp"))
+    }
+
     @Test fun exposesTwentyMegabyteImportLimit() {
         assertTrue(ReminderAudioStore.MAX_FILE_SIZE_BYTES == 20L * 1024L * 1024L)
     }
