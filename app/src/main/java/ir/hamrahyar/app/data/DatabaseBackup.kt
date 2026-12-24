@@ -56,11 +56,40 @@ object DatabaseBackup {
                         )
                     }
                 }
+                val audioRecordsByName = linkedMapOf<String, BackupArchiveCodec.AudioRecord>()
+                listOf("tasks", "life_entries").forEach { table ->
+                    sqlite.rawQuery(
+                        "SELECT customSoundUri, customSoundFileName, customSoundMimeType, " +
+                            "customSoundSizeBytes, customSoundSha256 FROM $table " +
+                            "WHERE customSoundUri IS NOT NULL OR customSoundFileName IS NOT NULL",
+                        null
+                    ).use { cursor ->
+                        while (cursor.moveToNext()) {
+                            val fileName = cursor.getString(1)
+                            require(!fileName.isNullOrBlank()) {
+                                "یک یادآور هنوز به صدای قدیمی خارج از فضای خصوصی اشاره می‌کند؛ ابتدا آن را به فضای امن منتقل کن."
+                            }
+                            val record = BackupArchiveCodec.AudioRecord(
+                                storedFileName = fileName,
+                                mimeType = cursor.getString(2) ?: "",
+                                sizeBytes = if (cursor.isNull(3)) -1L else cursor.getLong(3),
+                                sha256 = cursor.getString(4) ?: ""
+                            )
+                            val previous = audioRecordsByName.putIfAbsent(fileName, record)
+                            require(previous == null || previous == record) {
+                                "اطلاعات یک فایل صوتی در یادآورها یکسان نیست."
+                            }
+                        }
+                    }
+                }
+                val audioDirectory = File(context.filesDir, ReminderAudioStore.AUDIO_DIRECTORY)
                 BackupArchiveCodec.write(
                     databaseFile = source,
                     attachmentDirectory = File(context.filesDir, DocumentAttachmentStore.ATTACHMENT_DIRECTORY),
                     attachments = records,
-                    destination = archiveFile
+                    destination = archiveFile,
+                    audioDirectory = audioDirectory,
+                    audios = audioRecordsByName.values.toList()
                 )
                 val destinationArchive = if (password != null) {
                     BackupEncryption.encryptFile(archiveFile, encryptedFile, password)
@@ -242,6 +271,8 @@ object DatabaseBackup {
         val stagedDatabase = File(targetDatabase.parentFile, "hamrahyar.db.archive-$token")
         val targetAttachments = File(context.filesDir, DocumentAttachmentStore.ATTACHMENT_DIRECTORY)
         val stagedAttachments = File(context.filesDir, "document-attachments.archive-$token")
+        val targetAudio = File(context.filesDir, ReminderAudioStore.AUDIO_DIRECTORY)
+        val stagedAudio = File(context.filesDir, "reminder-audio.archive-$token")
         val rollbackDirectory = File(targetDatabase.parentFile, "hamrahyar-archive-rollback-$token")
 
         var databaseClosed = false
@@ -253,6 +284,7 @@ object DatabaseBackup {
                 "بازیابی آرشیو فقط برای نسخه فعلی ساختار پیوست‌ها پشتیبانی می‌شود؛ از نسخه خام SQLite برای مهاجرت نسخه‌های قدیمی استفاده کن."
             }
             validateArchiveAttachmentMetadata(extracted.databaseFile, extracted.attachments)
+            validateArchiveAudioMetadata(extracted.databaseFile, extracted.audios)
 
             FileOutputStream(stagedDatabase).use { output ->
                 FileInputStream(extracted.databaseFile).use { input -> input.copyTo(output) }
@@ -271,17 +303,46 @@ object DatabaseBackup {
             }
             preserveUnmanagedAttachmentFiles(targetAttachments, stagedAttachments)
 
+            require(stagedAudio.mkdirs() || stagedAudio.isDirectory) {
+                "ساخت پوشه مرحله‌ای صداهای یادآور ممکن نشد."
+            }
+            extracted.audioDirectory.listFiles().orEmpty().forEach { source ->
+                require(source.isFile) { "محتوای غیرمنتظره در پوشه صداهای استخراج‌شده وجود دارد." }
+                val destination = File(stagedAudio, source.name)
+                FileOutputStream(destination).use { output ->
+                    FileInputStream(source).use { input -> input.copyTo(output) }
+                    output.fd.sync()
+                }
+            }
+            preserveUnmanagedAudioFiles(targetAudio, stagedAudio, extracted.audios.map { it.storedFileName }.toSet())
+
             checkpoint(database, "پایگاه داده در حال استفاده است؛ بازیابی آرشیو انجام نشد و اطلاعات فعلی حفظ شد.")
             database.close()
             databaseClosed = true
             DatabaseFileRestore.removeSqliteSidecars(targetDatabase)
 
             try {
-                BackupArchiveRestoreTransaction.replace(
-                    stagedDatabase = stagedDatabase,
-                    targetDatabase = targetDatabase,
-                    stagedAttachments = stagedAttachments,
-                    targetAttachments = targetAttachments,
+                BackupArchiveMultiResourceTransaction.replace(
+                    replacements = listOf(
+                        BackupArchiveMultiResourceTransaction.Replacement(
+                            staged = stagedDatabase,
+                            target = targetDatabase,
+                            backupName = "database.rollback",
+                            directory = false
+                        ),
+                        BackupArchiveMultiResourceTransaction.Replacement(
+                            staged = stagedAttachments,
+                            target = targetAttachments,
+                            backupName = "attachments.rollback",
+                            directory = true
+                        ),
+                        BackupArchiveMultiResourceTransaction.Replacement(
+                            staged = stagedAudio,
+                            target = targetAudio,
+                            backupName = "reminder-audio.rollback",
+                            directory = true
+                        )
+                    ),
                     rollbackDirectory = rollbackDirectory
                 )
                 HamrahYarDatabase.clearInstance()
@@ -297,6 +358,7 @@ object DatabaseBackup {
             extractionDirectory.deleteRecursively()
             stagedDatabase.delete()
             stagedAttachments.deleteRecursively()
+            stagedAudio.deleteRecursively()
             if (!preserveRollback) rollbackDirectory.deleteRecursively()
         }
     }
@@ -322,6 +384,86 @@ object DatabaseBackup {
                 }
                 val preserved = File(stagedDirectory, existing.name)
                 require(!preserved.exists()) { "نام فایل ناشناخته با محتوای آرشیو تداخل دارد." }
+                FileInputStream(existing).use { input ->
+                    FileOutputStream(preserved).use { output ->
+                        input.copyTo(output)
+                        output.fd.sync()
+                    }
+                }
+            }
+    }
+
+
+    /**
+     * Confirms the archive audio manifest is an exact representation of every
+     * private audio reference in the database being restored.
+     */
+    internal fun validateArchiveAudioMetadata(
+        databaseFile: File,
+        archiveAudios: List<BackupArchiveCodec.AudioRecord>
+    ) {
+        require(databaseFile.isFile) { "پایگاه داده استخراج‌شده پیدا نشد." }
+        val expected = archiveAudios.associateBy { it.storedFileName }
+        require(expected.size == archiveAudios.size) {
+            "فهرست آرشیو شامل نام فایل صوتی تکراری است."
+        }
+        val database = SQLiteDatabase.openDatabase(
+            databaseFile.absolutePath, null, SQLiteDatabase.OPEN_READONLY
+        )
+        try {
+            val actual = linkedMapOf<String, BackupArchiveCodec.AudioRecord>()
+            listOf("tasks", "life_entries").forEach { table ->
+                database.rawQuery(
+                    "SELECT customSoundUri, customSoundFileName, customSoundMimeType, " +
+                        "customSoundSizeBytes, customSoundSha256 FROM $table " +
+                        "WHERE customSoundUri IS NOT NULL OR customSoundFileName IS NOT NULL",
+                    null
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val name = cursor.getString(1)
+                        require(!name.isNullOrBlank()) {
+                            "پایگاه داده شامل ارجاع صدای قدیمی یا ناقص است؛ بازیابی ایمن ممکن نیست."
+                        }
+                        val record = BackupArchiveCodec.AudioRecord(
+                            storedFileName = name,
+                            mimeType = cursor.getString(2) ?: "",
+                            sizeBytes = if (cursor.isNull(3)) -1L else cursor.getLong(3),
+                            sha256 = cursor.getString(4) ?: ""
+                        )
+                        require(actual.put(name, record)?.let { it == record } != false) {
+                            "اطلاعات یک فایل صوتی در پایگاه داده یکسان نیست."
+                        }
+                    }
+                }
+            }
+            require(actual == expected) {
+                "فهرست صداهای آرشیو با ارجاع‌های صوتی پایگاه داده یکسان نیست."
+            }
+        } finally {
+            database.close()
+        }
+    }
+
+    private fun preserveUnmanagedAudioFiles(
+        currentDirectory: File,
+        stagedDirectory: File,
+        archivedNames: Set<String>
+    ) {
+        if (!currentDirectory.exists()) return
+        require(currentDirectory.isDirectory &&
+            currentDirectory.canonicalFile.parentFile == currentDirectory.parentFile?.canonicalFile
+        ) {
+            "مسیر پوشه صداهای فعلی معتبر نیست؛ بازیابی برای حفظ داده متوقف شد."
+        }
+        currentDirectory.listFiles().orEmpty()
+            .filterNot { it.name in archivedNames }
+            .forEach { existing ->
+                require(!Files.isSymbolicLink(existing.toPath()) && existing.isFile &&
+                    existing.canonicalFile.parentFile == currentDirectory.canonicalFile) {
+                    "پوشه صداها شامل پوشه یا پیوند ناشناخته است؛ برای جلوگیری از حذف داده، بازیابی متوقف شد."
+                }
+                val preserved = File(stagedDirectory, existing.name)
+                require(!preserved.exists()) { "نام فایل صوتی با محتوای آرشیو تداخل دارد." }
                 FileInputStream(existing).use { input ->
                     FileOutputStream(preserved).use { output ->
                         input.copyTo(output)
