@@ -152,66 +152,66 @@ class MainActivity : ComponentActivity() {
                 if (removedOrphans > 0) {
                     Log.i("DocumentAttachments", "تعداد فایل‌های موقت/یتیم پاک‌شده: $removedOrphans")
                 }
-                database.taskDao().getPendingReminders().forEach { task ->
-                    var current = task
-                    if (!current.customSoundUri.isNullOrBlank() && current.customSoundFileName.isNullOrBlank()) {
+                database.taskDao().getAllForAudioMigration().forEach { task ->
+                    if (!task.customSoundUri.isNullOrBlank() && task.customSoundFileName.isNullOrBlank()) {
                         runCatching {
-                            ReminderAudioStore.copyFromUri(applicationContext, Uri.parse(current.customSoundUri))
+                            ReminderAudioStore.copyFromUri(applicationContext, Uri.parse(task.customSoundUri))
                         }.onSuccess { audio ->
-                            current = current.copy(
+                            database.taskDao().update(task.copy(
                                 customSoundUri = null,
                                 customSoundFileName = audio.storedFileName,
                                 customSoundMimeType = audio.mimeType,
                                 customSoundSizeBytes = audio.sizeBytes,
                                 customSoundSha256 = audio.sha256
-                            )
-                            database.taskDao().update(current)
+                            ))
                         }.onFailure { error ->
                             Log.w("ReminderAudioMigration", "انتقال صدای قدیمی یک کار انجام نشد؛ دسترسی قبلی حفظ شد.", error)
                         }
                     }
-                    val due = current.dueAtMillis ?: return@forEach
-                    ReminderScheduler.schedule(
-                        applicationContext, current.id, current.title, due,
-                        soundPreset = current.reminderSound,
-                        vibrationPattern = current.reminderVibration,
-                        customSoundUri = current.customSoundUri,
-                        customSoundFileName = current.customSoundFileName
-                    )
                 }
-                database.lifeEntryDao().getPendingReminders().forEach { entry ->
-                    var current = entry
-                    if (!current.customSoundUri.isNullOrBlank() && current.customSoundFileName.isNullOrBlank()) {
+                database.lifeEntryDao().getAllForAudioMigration().forEach { entry ->
+                    if (!entry.customSoundUri.isNullOrBlank() && entry.customSoundFileName.isNullOrBlank()) {
                         runCatching {
-                            ReminderAudioStore.copyFromUri(applicationContext, Uri.parse(current.customSoundUri))
+                            ReminderAudioStore.copyFromUri(applicationContext, Uri.parse(entry.customSoundUri))
                         }.onSuccess { audio ->
-                            current = current.copy(
+                            database.lifeEntryDao().update(entry.copy(
                                 customSoundUri = null,
                                 customSoundFileName = audio.storedFileName,
                                 customSoundMimeType = audio.mimeType,
                                 customSoundSizeBytes = audio.sizeBytes,
                                 customSoundSha256 = audio.sha256
-                            )
-                            database.lifeEntryDao().update(current)
+                            ))
                         }.onFailure { error ->
                             Log.w("ReminderAudioMigration", "انتقال صدای قدیمی یک مورد زندگی انجام نشد؛ دسترسی قبلی حفظ شد.", error)
                         }
                     }
-                    val due = current.dueAtMillis ?: return@forEach
-                    val reminderId = LIFE_REMINDER_BASE + current.id
-                    val message = ReminderType.fromKey(current.reminderType).notificationMessage
-                    val interval = current.repeatIntervalDays
+                }
+                database.taskDao().getPendingReminders().forEach { task ->
+                    val due = task.dueAtMillis ?: return@forEach
+                    ReminderScheduler.schedule(
+                        applicationContext, task.id, task.title, due,
+                        soundPreset = task.reminderSound,
+                        vibrationPattern = task.reminderVibration,
+                        customSoundUri = task.customSoundUri,
+                        customSoundFileName = task.customSoundFileName
+                    )
+                }
+                database.lifeEntryDao().getPendingReminders().forEach { entry ->
+                    val due = entry.dueAtMillis ?: return@forEach
+                    val reminderId = LIFE_REMINDER_BASE + entry.id
+                    val message = ReminderType.fromKey(entry.reminderType).notificationMessage
+                    val interval = entry.repeatIntervalDays
                     if (interval != null && interval > 0) {
                         ReminderScheduler.scheduleRecurring(
-                            applicationContext, reminderId, current.title, due, interval, message,
-                            current.reminderSound, current.reminderVibration,
-                            current.customSoundUri, current.customSoundFileName
+                            applicationContext, reminderId, entry.title, due, interval, message,
+                            entry.reminderSound, entry.reminderVibration,
+                            entry.customSoundUri, entry.customSoundFileName
                         )
                     } else {
                         ReminderScheduler.schedule(
-                            applicationContext, reminderId, current.title, due, message,
-                            current.reminderSound, current.reminderVibration,
-                            current.customSoundUri, current.customSoundFileName
+                            applicationContext, reminderId, entry.title, due, message,
+                            entry.reminderSound, entry.reminderVibration,
+                            entry.customSoundUri, entry.customSoundFileName
                         )
                     }
                 }
