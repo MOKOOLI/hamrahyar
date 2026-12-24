@@ -382,7 +382,10 @@ object DatabaseBackup {
         ) {
             "مسیر پوشه پیوست‌های فعلی معتبر نیست؛ بازیابی برای حفظ داده متوقف شد."
         }
-        currentDirectory.listFiles().orEmpty()
+        val existingFiles = requireNotNull(currentDirectory.listFiles()) {
+            "خواندن فهرست فایل‌های پیوست فعلی ممکن نشد؛ بازیابی برای حفظ داده متوقف شد."
+        }
+        existingFiles
             .filterNot { it.name in archivedFileNames }
             .forEach { existing ->
                 require(!Files.isSymbolicLink(existing.toPath()) && existing.isFile &&
