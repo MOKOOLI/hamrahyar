@@ -63,7 +63,7 @@ val validatePlayUploadSigning by tasks.registering {
 
 tasks.configureEach {
     when (name) {
-        "preReleaseBuild" -> dependsOn(validateAppSigning)
+        "preReleaseBuild", "preBazaarBuild" -> dependsOn(validateAppSigning)
         "prePlayBuild" -> dependsOn(validatePlayUploadSigning)
     }
 }
