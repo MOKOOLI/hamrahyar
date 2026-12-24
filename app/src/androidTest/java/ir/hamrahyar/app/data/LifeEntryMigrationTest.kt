@@ -430,4 +430,66 @@ class LifeEntryMigrationTest {
         }
     }
 
+    @Test
+    fun migrationNineteenToTwentyPreservesReminderRowsAndAddsPrivateAudioMetadata() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val name = "migration-v19-reminder-audio-test.db"
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(name)
+                .callback(object : SupportSQLiteOpenHelper.Callback(19) {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL("""
+                            CREATE TABLE tasks (
+                                id INTEGER PRIMARY KEY NOT NULL,
+                                title TEXT NOT NULL,
+                                customSoundUri TEXT
+                            )
+                        """.trimIndent())
+                        db.execSQL("""
+                            CREATE TABLE life_entries (
+                                id INTEGER PRIMARY KEY NOT NULL,
+                                title TEXT NOT NULL,
+                                customSoundUri TEXT
+                            )
+                        """.trimIndent())
+                        db.execSQL("INSERT INTO tasks (id, title, customSoundUri) VALUES (12, 'کار موجود', 'content://legacy/task')")
+                        db.execSQL("INSERT INTO life_entries (id, title, customSoundUri) VALUES (34, 'یادآور موجود', 'content://legacy/life')")
+                    }
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                }).build()
+        )
+        try {
+            val db = helper.writableDatabase
+            HamrahYarDatabase.MIGRATION_19_20.migrate(db)
+
+            db.query("""
+                SELECT id, title, customSoundUri, customSoundFileName,
+                       customSoundMimeType, customSoundSizeBytes, customSoundSha256
+                FROM tasks WHERE id = 12
+            """.trimIndent()).use { cursor ->
+                assertTrue("کار قبلی پس از مهاجرت حذف شده است", cursor.moveToFirst())
+                assertEquals(12L, cursor.getLong(0))
+                assertEquals("کار موجود", cursor.getString(1))
+                assertEquals("content://legacy/task", cursor.getString(2))
+                for (column in 3..6) assertTrue("فراداده جدید باید در رکورد قدیمی خالی باشد", cursor.isNull(column))
+            }
+
+            db.query("""
+                SELECT id, title, customSoundUri, customSoundFileName,
+                       customSoundMimeType, customSoundSizeBytes, customSoundSha256
+                FROM life_entries WHERE id = 34
+            """.trimIndent()).use { cursor ->
+                assertTrue("یادآور قبلی پس از مهاجرت حذف شده است", cursor.moveToFirst())
+                assertEquals(34L, cursor.getLong(0))
+                assertEquals("یادآور موجود", cursor.getString(1))
+                assertEquals("content://legacy/life", cursor.getString(2))
+                for (column in 3..6) assertTrue("فراداده جدید باید در رکورد قدیمی خالی باشد", cursor.isNull(column))
+            }
+        } finally {
+            helper.close()
+            context.deleteDatabase(name)
+        }
+    }
+
 }

@@ -197,9 +197,22 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
 
     val taskAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            selectedCustomSoundUri = uri.toString()
-            selectedReminderSound = ReminderAudioSettings.SOUND_CUSTOM
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }.onSuccess {
+                selectedCustomSoundUri = uri.toString()
+                selectedReminderSound = ReminderAudioSettings.SOUND_CUSTOM
+            }.onFailure { error ->
+                Log.w("ReminderAudio", "دسترسی پایدار به فایل صوتی انتخاب‌شده ممکن نشد.", error)
+                Toast.makeText(
+                    context,
+                    "دسترسی پایدار به فایل صوتی ممکن نشد؛ فایل دیگری انتخاب کن.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
