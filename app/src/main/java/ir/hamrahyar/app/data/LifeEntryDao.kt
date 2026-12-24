@@ -23,6 +23,9 @@ interface LifeEntryDao {
     @Query("SELECT * FROM life_entries WHERE id = :id LIMIT 1")
     suspend fun findById(id: Long): LifeEntryEntity?
 
+    @Query("SELECT * FROM life_entries")
+    suspend fun getAllForAudioMigration(): List<LifeEntryEntity>
+
     @Insert
     suspend fun insert(entry: LifeEntryEntity): Long
 
