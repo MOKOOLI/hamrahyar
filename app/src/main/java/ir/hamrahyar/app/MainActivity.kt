@@ -126,7 +126,7 @@ private fun enqueueReminder(context: Context, reminder: PendingReminder) {
     } else {
         ReminderScheduler.schedule(
             context, reminder.id, reminder.title, reminder.dueAtMillis, reminder.message,
-            reminder.soundPreset, reminder.vibrationPattern, reminder.customSoundUri
+            reminder.soundPreset, reminder.vibrationPattern, reminder.customSoundUri, reminder.customSoundFileName
         )
     }
 }
