@@ -17,6 +17,9 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE isDone = 0 AND dueAtMillis IS NOT NULL")
     suspend fun getPendingReminders(): List<TaskEntity>
 
+    @Query("SELECT * FROM tasks")
+    suspend fun getAllForAudioMigration(): List<TaskEntity>
+
     @Insert
     suspend fun insert(task: TaskEntity): Long
 
