@@ -454,7 +454,7 @@ object DatabaseBackup {
         }
     }
 
-    private fun preserveUnmanagedAudioFiles(
+    internal fun preserveUnmanagedAudioFiles(
         currentDirectory: File,
         stagedDirectory: File,
         archivedNames: Set<String>
@@ -465,8 +465,9 @@ object DatabaseBackup {
         ) {
             "مسیر پوشه صداهای فعلی معتبر نیست؛ بازیابی برای حفظ داده متوقف شد."
         }
-        currentDirectory.listFiles().orEmpty()
-            .filterNot { it.name in archivedNames }
+        requireNotNull(currentDirectory.listFiles()) {
+            "خواندن فهرست فایل‌های صوتی فعلی ممکن نشد؛ بازیابی برای حفظ داده متوقف شد."
+        }.filterNot { it.name in archivedNames }
             .forEach { existing ->
                 require(!Files.isSymbolicLink(existing.toPath()) && existing.isFile &&
                     existing.canonicalFile.parentFile == currentDirectory.canonicalFile) {
