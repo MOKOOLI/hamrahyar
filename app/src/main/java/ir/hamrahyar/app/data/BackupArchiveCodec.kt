@@ -10,13 +10,16 @@ import java.util.Properties
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import ir.hamrahyar.app.reminders.ReminderAudioStore
 
 /** A versioned, checksummed, path-safe container for a Room database and private attachments. */
 internal object BackupArchiveCodec {
-    private const val FORMAT_VERSION = 1
+    private const val FORMAT_VERSION = 2
+    private const val LEGACY_FORMAT_VERSION = 1
     private const val MANIFEST_ENTRY = "manifest.properties"
     private const val DATABASE_ENTRY = "database.sqlite"
     private const val ATTACHMENT_PREFIX = "attachments/"
+    private const val AUDIO_PREFIX = "reminder-audio/"
     private const val MAX_MANIFEST_BYTES = 256 * 1024
     private const val MAX_ATTACHMENTS = 200
     private const val MAX_DATABASE_BYTES = 256L * 1024L * 1024L
@@ -30,23 +33,40 @@ internal object BackupArchiveCodec {
         val sha256: String
     )
 
+    data class AudioRecord(
+        val storedFileName: String,
+        val mimeType: String,
+        val sizeBytes: Long,
+        val sha256: String
+    )
+
     data class ExtractedArchive(
         val databaseFile: File,
         val attachmentDirectory: File,
-        val attachments: List<AttachmentRecord>
+        val attachments: List<AttachmentRecord>,
+        val audioDirectory: File,
+        val audios: List<AudioRecord>,
+        val formatVersion: Int
     )
 
     fun write(
         databaseFile: File,
         attachmentDirectory: File,
         attachments: List<AttachmentRecord>,
-        destination: File
+        destination: File,
+        audioDirectory: File? = null,
+        audios: List<AudioRecord> = emptyList()
     ) {
         require(databaseFile.isFile && databaseFile.length() in 1..MAX_DATABASE_BYTES) {
             "اندازه پایگاه داده برای پشتیبان‌گیری معتبر نیست."
         }
-        require(attachments.size <= MAX_ATTACHMENTS) { "تعداد پیوست‌ها از حد مجاز بیشتر است." }
-        val totalPayloadBytes = databaseFile.length() + attachments.sumOf { it.sizeBytes }
+        require(attachments.size <= MAX_ATTACHMENTS && audios.size <= MAX_ATTACHMENTS) {
+            "تعداد فایل‌های پشتیبان از حد مجاز بیشتر است."
+        }
+        require(audios.isEmpty() || audioDirectory?.isDirectory == true) {
+            "پوشه فایل‌های صوتی خصوصی برای پشتیبان‌گیری پیدا نشد."
+        }
+        val totalPayloadBytes = databaseFile.length() + attachments.sumOf { it.sizeBytes } + audios.sumOf { it.sizeBytes }
         require(totalPayloadBytes <= MAX_TOTAL_BYTES) { "حجم کل پشتیبان از حد مجاز بیشتر است." }
         require(attachments.map { it.storedFileName }.distinct().size == attachments.size) {
             "نام فایل پیوست تکراری است."
@@ -55,12 +75,20 @@ internal object BackupArchiveCodec {
             setProperty("formatVersion", FORMAT_VERSION.toString())
             setProperty("database.sha256", sha256(databaseFile))
             setProperty("attachment.count", attachments.size.toString())
+            setProperty("audio.count", audios.size.toString())
             attachments.forEachIndexed { index, item ->
                 validateRecord(item)
                 setProperty("attachment.$index.name", item.storedFileName)
                 setProperty("attachment.$index.mime", item.mimeType)
                 setProperty("attachment.$index.size", item.sizeBytes.toString())
                 setProperty("attachment.$index.sha256", item.sha256.lowercase())
+            }
+            audios.forEachIndexed { index, item ->
+                validateAudioRecord(item)
+                setProperty("audio.$index.name", item.storedFileName)
+                setProperty("audio.$index.mime", item.mimeType)
+                setProperty("audio.$index.size", item.sizeBytes.toString())
+                setProperty("audio.$index.sha256", item.sha256.lowercase())
             }
         }
         val manifestBytes = ByteArrayOutputStream().use { output ->
@@ -90,6 +118,20 @@ internal object BackupArchiveCodec {
                     }
                     addFile(zip, file, ATTACHMENT_PREFIX + record.storedFileName)
                 }
+                audios.forEach { record ->
+                    val file = safeChild(requireNotNull(audioDirectory), record.storedFileName)
+                    require(file.isFile && file.length() == record.sizeBytes &&
+                        record.sizeBytes <= ReminderAudioStore.MAX_FILE_SIZE_BYTES) {
+                        "فایل صوتی " + record.storedFileName + " پیدا نشد یا اندازه آن معتبر نیست."
+                    }
+                    require(sha256(file).equals(record.sha256, ignoreCase = true)) {
+                        "صحت فایل صوتی " + record.storedFileName + " تأیید نشد."
+                    }
+                    require(ReminderAudioStore.hasExpectedSignature(file, record.mimeType)) {
+                        "ساختار فایل صوتی با نوع اعلام‌شده سازگار نیست."
+                    }
+                    addFile(zip, file, AUDIO_PREFIX + record.storedFileName)
+                }
             }
         } catch (failure: Throwable) {
             if (destination.exists() && !destination.delete()) {
@@ -110,8 +152,11 @@ internal object BackupArchiveCodec {
         val root = destinationDirectory.canonicalFile
         val database = File(root, DATABASE_ENTRY)
         val attachmentsDir = File(root, "attachments").apply { mkdirs() }
+        val audioDir = File(root, "reminder-audio").apply { mkdirs() }
         var records: List<AttachmentRecord>? = null
         var expectedDatabaseHash: String? = null
+        var archiveFormatVersion = 0
+        var audioRecords: List<AudioRecord> = emptyList()
         val seen = mutableSetOf(MANIFEST_ENTRY)
         var totalBytes = 0L
 
@@ -124,7 +169,9 @@ internal object BackupArchiveCodec {
                 val manifestBytes = readBounded(zip, MAX_MANIFEST_BYTES)
                 zip.closeEntry()
                 val manifest = Properties().apply { load(ByteArrayInputStream(manifestBytes)) }
-                require(manifest.getProperty("formatVersion")?.toIntOrNull() == FORMAT_VERSION) {
+                archiveFormatVersion = manifest.getProperty("formatVersion")?.toIntOrNull()
+                    ?: throw IllegalArgumentException("نسخه قالب پشتیبان مشخص نیست.")
+                require(archiveFormatVersion in LEGACY_FORMAT_VERSION..FORMAT_VERSION) {
                     "نسخه قالب پشتیبان پشتیبانی نمی‌شود."
                 }
                 expectedDatabaseHash = manifest.getProperty("database.sha256")
@@ -145,7 +192,26 @@ internal object BackupArchiveCodec {
                 require(parsedRecords.map { it.storedFileName }.distinct().size == parsedRecords.size) {
                     "فهرست شامل نام پیوست تکراری است."
                 }
+                val audioCount = if (archiveFormatVersion == LEGACY_FORMAT_VERSION) {
+                    manifest.getProperty("audio.count")?.toIntOrNull() ?: 0
+                } else {
+                    manifest.getProperty("audio.count")?.toIntOrNull()
+                        ?: throw IllegalArgumentException("تعداد فایل‌های صوتی در فهرست معتبر نیست.")
+                }
+                require(audioCount in 0..MAX_ATTACHMENTS) { "تعداد فایل‌های صوتی از حد مجاز بیشتر است." }
+                audioRecords = (0 until audioCount).map { index ->
+                    AudioRecord(
+                        storedFileName = manifest.getProperty("audio.$index.name") ?: "",
+                        mimeType = manifest.getProperty("audio.$index.mime") ?: "",
+                        sizeBytes = manifest.getProperty("audio.$index.size")?.toLongOrNull() ?: -1L,
+                        sha256 = manifest.getProperty("audio.$index.sha256") ?: ""
+                    ).also(::validateAudioRecord)
+                }
+                require(audioRecords.map { it.storedFileName }.distinct().size == audioRecords.size) {
+                    "فهرست شامل نام فایل صوتی تکراری است."
+                }
                 val expectedEntries = parsedRecords.map { ATTACHMENT_PREFIX + it.storedFileName }.toSet() +
+                    audioRecords.map { AUDIO_PREFIX + it.storedFileName }.toSet() +
                     DATABASE_ENTRY + MANIFEST_ENTRY
 
                 while (true) {
@@ -163,9 +229,20 @@ internal object BackupArchiveCodec {
                             }
                             safeChild(attachmentsDir, name)
                         }
+                        entry.name.startsWith(AUDIO_PREFIX) -> {
+                            val name = entry.name.removePrefix(AUDIO_PREFIX)
+                            require(name.isNotBlank() && '/' !in name && '\\' !in name) {
+                                "مسیر فایل صوتی معتبر نیست."
+                            }
+                            safeChild(audioDir, name)
+                        }
                         else -> throw IllegalArgumentException("ورودی غیرمنتظره در پشتیبان وجود دارد.")
                     }
-                    val limit = if (entry.name == DATABASE_ENTRY) MAX_DATABASE_BYTES else MAX_ATTACHMENT_BYTES
+                    val limit = when {
+                        entry.name == DATABASE_ENTRY -> MAX_DATABASE_BYTES
+                        entry.name.startsWith(AUDIO_PREFIX) -> ReminderAudioStore.MAX_FILE_SIZE_BYTES
+                        else -> MAX_ATTACHMENT_BYTES
+                    }
                     val digest = MessageDigest.getInstance("SHA-256")
                     val written = FileOutputStream(output).use { out ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -188,6 +265,14 @@ internal object BackupArchiveCodec {
                         require(written > 0L && digest.digest().hex().equals(expectedDatabaseHash, true)) {
                             "صحت پایگاه داده داخل پشتیبان تأیید نشد."
                         }
+                    } else if (entry.name.startsWith(AUDIO_PREFIX)) {
+                        val record = audioRecords.first { AUDIO_PREFIX + it.storedFileName == entry.name }
+                        require(written == record.sizeBytes && digest.digest().hex().equals(record.sha256, true)) {
+                            "اندازه یا checksum یکی از فایل‌های صوتی معتبر نیست."
+                        }
+                        require(ReminderAudioStore.hasExpectedSignature(output, record.mimeType)) {
+                            "محتوای فایل صوتی با نوع اعلام‌شده سازگار نیست."
+                        }
                     } else {
                         val record = parsedRecords.first { ATTACHMENT_PREFIX + it.storedFileName == entry.name }
                         require(written == record.sizeBytes && digest.digest().hex().equals(record.sha256, true)) {
@@ -201,10 +286,33 @@ internal object BackupArchiveCodec {
                 }
                 require(seen == expectedEntries) { "یک یا چند فایل لازم در پشتیبان وجود ندارد." }
             }
-            return ExtractedArchive(database, attachmentsDir, requireNotNull(records))
+            return ExtractedArchive(database, attachmentsDir, requireNotNull(records), audioDir, audioRecords, archiveFormatVersion)
         } catch (error: Throwable) {
             destinationDirectory.deleteRecursively()
             throw error
+        }
+    }
+
+    private fun validateAudioRecord(record: AudioRecord) {
+        require(ReminderAudioStore.isSafeStoredFileName(record.storedFileName)) {
+            "نام فایل صوتی در پشتیبان معتبر نیست."
+        }
+        val expectedMime = when (record.storedFileName.substringAfterLast('.')) {
+            "mp3" -> "audio/mpeg"
+            "m4a" -> "audio/mp4"
+            "aac" -> "audio/aac"
+            "wav" -> "audio/wav"
+            "ogg" -> "audio/ogg"
+            "opus" -> "audio/opus"
+            "flac" -> "audio/flac"
+            else -> ""
+        }
+        require(record.mimeType == expectedMime) { "نوع فایل صوتی با پسوند آن سازگار نیست." }
+        require(record.sizeBytes in 1..ReminderAudioStore.MAX_FILE_SIZE_BYTES) {
+            "اندازه فایل صوتی در پشتیبان معتبر نیست."
+        }
+        require(record.sha256.matches(Regex("[a-fA-F0-9]{64}"))) {
+            "checksum فایل صوتی معتبر نیست."
         }
     }
 
