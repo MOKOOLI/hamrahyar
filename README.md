@@ -35,6 +35,7 @@
 - [وضعیت پیاده‌سازی](docs/IMPLEMENTATION_STATUS_FA.md)
 - [راهنمای استفاده](docs/USER_GUIDE_FA.md)
 - [راهنمای نصب و پشتیبان‌گیری](docs/INSTALL_AND_BACKUP_FA.md)
+- [چک‌لیست امضای Release و انتشار Google Play/کافه‌بازار](docs/RELEASE_CHECKLIST_FA.md)
 - [امنیت و حریم خصوصی](SECURITY.md)
 
 ## ساخت و آزمون
