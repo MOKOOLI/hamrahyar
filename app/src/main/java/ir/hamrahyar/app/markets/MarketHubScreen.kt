@@ -47,7 +47,11 @@ fun MarketHubScreen(modifier: Modifier = Modifier) {
         MarketAlertSettingsStore.reschedule(context)
     }
 
-    remember(context) { MarketAlertSettingsStore.reschedule(context); true }
+    remember(context) {
+        MarketAlertSettingsStore.ensureRefreshWorker(context)
+        MarketAlertSettingsStore.reschedule(context)
+        true
+    }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("مرکز بازارهای جهانی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)

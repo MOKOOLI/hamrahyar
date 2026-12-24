@@ -5,6 +5,10 @@ import java.time.Instant
 import java.security.MessageDigest
 import ir.hamrahyar.app.reminders.ReminderAudioSettings
 import ir.hamrahyar.app.reminders.ReminderScheduler
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import java.util.concurrent.TimeUnit
 
 object MarketAlertSettingsStore {
     private const val FILE = "market_alert_preferences"
@@ -31,6 +35,13 @@ object MarketAlertSettingsStore {
             .putBoolean("$prefix.open", value.notifySessionOpen)
             .putBoolean("$prefix.close", value.notifySessionClose)
             .apply()
+    }
+
+    fun ensureRefreshWorker(context: Context) {
+        val request = PeriodicWorkRequestBuilder<MarketAlertRefreshWorker>(12, TimeUnit.HOURS).build()
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            "market-alert-refresh", ExistingPeriodicWorkPolicy.KEEP, request
+        )
     }
 
     fun reschedule(context: Context, now: Instant = Instant.now(), days: Int = 14): Int {
