@@ -3,6 +3,10 @@ name: بررسی و ساخت اندروید
 on:
   push:
     branches: [main, feature/**, fix/**]
+    # Documentation-only changes do not need to reboot the Android emulator.
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   workflow_dispatch:
 
 permissions:
@@ -10,8 +14,9 @@ permissions:
 
 concurrency:
   group: android-ci-${{ github.ref }}
-  # Only the newest commit on a branch needs CI resources; prevent stale emulator jobs blocking it.
-  cancel-in-progress: true
+  # Never cancel an active emulator run because a newer commit was pushed.
+  # Documentation-only pushes are filtered above; code changes queue a fresh run.
+  cancel-in-progress: false
 
 jobs:
   verify:
