@@ -2,6 +2,7 @@ package ir.hamrahyar.app.reminders
 import android.content.Context
 import android.media.RingtoneManager
 import android.net.Uri
+import java.security.MessageDigest
 /** Local presets; Android notification channels are immutable after creation. */
 object ReminderAudioSettings {
  const val SOUND_NOTIFICATION="notification"; const val SOUND_RINGTONE="ringtone"; const val SOUND_ALARM="alarm"; const val SOUND_SILENT="silent"; const val SOUND_CUSTOM="custom"
@@ -13,7 +14,14 @@ object ReminderAudioSettings {
  fun soundLabel(value:String)=soundOptions.first{it.first==normalizeSound(value)}.second
  fun vibrationLabel(value:String)=vibrationOptions.first{it.first==normalizeVibration(value)}.second
  fun channelId(sound:String,vibration:String,customUri:String?=null):String {
-  val key=if(normalizeSound(sound)==SOUND_CUSTOM) "custom_${customUri?.hashCode() ?: 0}" else normalizeSound(sound)
+  val key = if (normalizeSound(sound) == SOUND_CUSTOM) {
+   val uri = customUri?.takeIf { it.isNotBlank() }
+   if (uri == null) "custom_missing" else {
+    val digest = MessageDigest.getInstance("SHA-256")
+     .digest(uri.toByteArray(Charsets.UTF_8))
+    "custom_" + digest.take(12).joinToString("") { "%02x".format(it) }
+   }
+  } else normalizeSound(sound)
   return "hamrahyar_reminder_${key}_${normalizeVibration(vibration)}"
  }
  fun soundUri(preset:String):Uri?=when(normalizeSound(preset)){

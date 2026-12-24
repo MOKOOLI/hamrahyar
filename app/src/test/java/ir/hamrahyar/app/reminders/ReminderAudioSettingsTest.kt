@@ -7,5 +7,7 @@ class ReminderAudioSettingsTest {
  @Test fun unknownVibrationFallsBackToDefault(){assertEquals(ReminderAudioSettings.VIBRATION_DEFAULT,ReminderAudioSettings.normalizeVibration(null))}
  @Test fun soundAndVibrationPairsUseDistinctStableChannels(){val d=ReminderAudioSettings.channelId("notification","default");assertNotEquals(d,ReminderAudioSettings.channelId("silent","default"));assertNotEquals(d,ReminderAudioSettings.channelId("notification","rhythmic"));assertEquals(d,ReminderAudioSettings.channelId("notification","default"))}
  @Test fun customSoundChannelsAreDistinctByUri(){assertNotEquals(ReminderAudioSettings.channelId("custom","default","content://media/1"),ReminderAudioSettings.channelId("custom","default","content://media/2"))}
+ @Test fun customSoundChannelsAvoidKnownJavaHashCollisions(){assertNotEquals(ReminderAudioSettings.channelId("custom","default","Aa"),ReminderAudioSettings.channelId("custom","default","BB"))}
+ @Test fun customSoundChannelIdsDoNotExposeProviderUris(){val id=ReminderAudioSettings.channelId("custom","default","content://private/provider/secret");org.junit.Assert.assertFalse(id.contains("content://"));org.junit.Assert.assertTrue(id.startsWith("hamrahyar_reminder_custom_"))}
  @Test fun vibrationOffHasNoWaveform(){assertEquals(null,ReminderAudioSettings.vibrationWaveform(ReminderAudioSettings.VIBRATION_OFF))}
 }
