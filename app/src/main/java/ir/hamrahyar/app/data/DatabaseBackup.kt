@@ -338,6 +338,30 @@ object DatabaseBackup {
                     "این نسخه پشتیبان قدیمی فقط اطلاعات دیتابیس را دارد و فایل‌های ضمیمه را شامل نمی‌شود؛ برای بازیابی این سندها از آرشیو کامل جدید استفاده کن."
                 }
             }
+            if (backup.version >= 19) {
+                // Legacy customSoundUri values point outside the database and are not embedded
+                // in a raw SQLite copy. Version 20 also stores private audio filenames/metadata.
+                val legacyAudioCount = backup.rawQuery(
+                    "SELECT " +
+                        "(SELECT COUNT(*) FROM tasks WHERE customSoundUri IS NOT NULL) + " +
+                        "(SELECT COUNT(*) FROM life_entries WHERE customSoundUri IS NOT NULL)",
+                    null
+                ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
+                require(legacyAudioCount == 0L) {
+                    "این نسخه پشتیبان SQLite خام شامل فایل‌های صدای سفارشی یادآورها نیست؛ برای جلوگیری از ازدست‌رفتن صداها از آرشیو کامل رمزگذاری‌شده استفاده کن."
+                }
+            }
+            if (backup.version >= 20) {
+                val privateAudioCount = backup.rawQuery(
+                    "SELECT " +
+                        "(SELECT COUNT(*) FROM tasks WHERE customSoundFileName IS NOT NULL) + " +
+                        "(SELECT COUNT(*) FROM life_entries WHERE customSoundFileName IS NOT NULL)",
+                    null
+                ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
+                require(privateAudioCount == 0L) {
+                    "این نسخه پشتیبان SQLite خام فایل‌های صوتی خصوصی یادآورها را در بر نمی‌گیرد؛ از آرشیو کامل رمزگذاری‌شده استفاده کن."
+                }
+            }
         } finally {
             backup.close()
         }

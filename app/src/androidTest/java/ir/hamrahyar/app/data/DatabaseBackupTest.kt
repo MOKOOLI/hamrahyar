@@ -132,6 +132,41 @@ class DatabaseBackupTest {
     }
 
     @Test
+    fun rejectsRawSqliteBackupWhenPrivateReminderAudioIsReferenced() = runBlocking {
+        val name = "backup-audio-${UUID.randomUUID()}.db"
+        val backup = File(context.cacheDir, "backup-audio-copy-${UUID.randomUUID()}.db")
+        val database = Room.databaseBuilder(context, HamrahYarDatabase::class.java, name).build()
+        try {
+            database.taskDao().insert(
+                TaskEntity(
+                    title = "یادآور دارای صدای خصوصی",
+                    customSoundFileName = ""${UUID.randomUUID()}.mp3"",
+                    customSoundMimeType = "audio/mpeg",
+                    customSoundSizeBytes = 128L,
+                    customSoundSha256 = "a".repeat(64)
+                )
+            )
+            database.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { cursor ->
+                assertTrue(cursor.moveToFirst() && cursor.getInt(0) == 0)
+            }
+            database.close()
+            context.getDatabasePath(name).copyTo(backup, overwrite = true)
+
+            val rejected = runCatching {
+                DatabaseBackup.rejectRawBackupWithMissingAttachments(backup)
+            }
+            assertTrue(
+                "SQLite خام نباید وقتی صدای خصوصی یادآور به آن ارجاع دارد پذیرفته شود",
+                rejected.isFailure
+            )
+        } finally {
+            database.close()
+            context.deleteDatabase(name)
+            backup.delete()
+        }
+    }
+
+    @Test
     fun rejectsSqliteFileWithoutHamrahYarRoomTables() {
         val file = File(context.cacheDir, "backup-invalid-${UUID.randomUUID()}.db")
         val db = SQLiteDatabase.openOrCreateDatabase(file, null)
