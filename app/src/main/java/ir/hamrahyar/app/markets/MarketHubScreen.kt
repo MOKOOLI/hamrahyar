@@ -10,9 +10,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ir.hamrahyar.app.calendar.PersianDateFormatter
@@ -22,6 +29,7 @@ import java.time.format.DateTimeFormatter
 
 @Composable
 fun MarketHubScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     val today = LocalDate.now()
     val deviceZone = ZoneId.systemDefault()
     val deviceTime = DateTimeFormatter.ofPattern("HH:mm")
@@ -29,6 +37,17 @@ fun MarketHubScreen(modifier: Modifier = Modifier) {
     val dateLabel = PersianDateFormatter.format(
         today.atStartOfDay(deviceZone).toInstant().toEpochMilli()
     )
+    var preferences by remember(context) {
+        mutableStateOf(MarketAlertSettingsStore.loadAll(context))
+    }
+
+    fun update(market: MarketId, updated: MarketAlertPreferences) {
+        preferences = preferences + (market to updated)
+        MarketAlertSettingsStore.save(context, market, updated)
+        MarketAlertSettingsStore.reschedule(context)
+    }
+
+    remember(context) { MarketAlertSettingsStore.reschedule(context); true }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("مرکز بازارهای جهانی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -40,9 +59,19 @@ fun MarketHubScreen(modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.bodySmall
             )
         }
+        Card {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("تنظیم هشدارها", fontWeight = FontWeight.Bold)
+                Text("برای هر بورس جداگانه هشدار پیش از شروع، شروع جلسه، پیش از پایان و پایان جلسه را فعال یا غیرفعال کن.",
+                    style = MaterialTheme.typography.bodySmall)
+                Text("هشدارها برای ۱۴ روز آینده برنامه‌ریزی و با ورود دوباره به این بخش تازه‌سازی می‌شوند. تحویل دقیق دقیقه‌ای توسط اندروید تضمین نمی‌شود.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+            }
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(MarketSchedule.supportedMarkets, key = { it.name }) { market ->
                 val sessions = MarketSchedule.sessionsFor(market, today)
+                val alert = preferences[market] ?: MarketAlertPreferences()
                 Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(market.title, fontWeight = FontWeight.SemiBold)
@@ -64,9 +93,34 @@ fun MarketHubScreen(modifier: Modifier = Modifier) {
                                 }
                             }
                         }
+                        Text("هشدارهای این بورس", fontWeight = FontWeight.Medium)
+                        AlertToggle("۱۵ دقیقه پیش از شروع", alert.preOpenMinutes != null) {
+                            update(market, alert.copy(preOpenMinutes = if (it) 15 else null))
+                        }
+                        AlertToggle("شروع هر جلسه", alert.notifySessionOpen) {
+                            update(market, alert.copy(notifySessionOpen = it))
+                        }
+                        AlertToggle("۱۵ دقیقه پیش از پایان", alert.preCloseMinutes != null) {
+                            update(market, alert.copy(preCloseMinutes = if (it) 15 else null))
+                        }
+                        AlertToggle("پایان هر جلسه", alert.notifySessionClose) {
+                            update(market, alert.copy(notifySessionClose = it))
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AlertToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall)
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
