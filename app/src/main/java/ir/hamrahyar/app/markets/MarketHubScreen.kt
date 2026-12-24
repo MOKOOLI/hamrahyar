@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,10 +48,9 @@ fun MarketHubScreen(modifier: Modifier = Modifier) {
         MarketAlertSettingsStore.reschedule(context)
     }
 
-    remember(context) {
+    LaunchedEffect(context) {
         MarketAlertSettingsStore.ensureRefreshWorker(context)
         MarketAlertSettingsStore.reschedule(context)
-        true
     }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {

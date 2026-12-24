@@ -77,7 +77,7 @@ object MarketAlertSettingsStore {
                 vibrationPattern = ReminderAudioSettings.VIBRATION_DEFAULT
             )
         }
-        storage.edit().putStringSet(SCHEDULED_IDS, ids.map(Long::toString).toSet()).apply()
+        storage.edit().putStringSet(SCHEDULED_IDS, ids.map { it.toString() }.toSet()).apply()
         return events.size
     }
 
