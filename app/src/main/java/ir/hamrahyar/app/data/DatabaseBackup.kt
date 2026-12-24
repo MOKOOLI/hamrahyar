@@ -300,7 +300,11 @@ object DatabaseBackup {
                     output.fd.sync()
                 }
             }
-            preserveUnmanagedAttachmentFiles(targetAttachments, stagedAttachments)
+            preserveUnmanagedAttachmentFiles(
+                targetAttachments,
+                stagedAttachments,
+                extracted.attachments.map { it.storedFileName }.toSet()
+            )
 
             require(stagedAudio.mkdirs() || stagedAudio.isDirectory) {
                 "ساخت پوشه مرحله‌ای صداهای یادآور ممکن نشد."
@@ -363,11 +367,15 @@ object DatabaseBackup {
     }
 
     /**
-     * The attachment folder is private and normally contains UUID files only.
-     * Preserve direct regular files with unknown names rather than deleting them
-     * during a restore. Unknown directories or symlinks abort restore safely.
+     * Preserve all current regular files not present in the incoming archive,
+     * including UUID-named orphaned attachments. Incoming archive files take
+     * precedence on collisions. Directories and symlinks abort safely.
      */
-    private fun preserveUnmanagedAttachmentFiles(currentDirectory: File, stagedDirectory: File) {
+    internal fun preserveUnmanagedAttachmentFiles(
+        currentDirectory: File,
+        stagedDirectory: File,
+        archivedFileNames: Set<String>
+    ) {
         if (!currentDirectory.exists()) return
         require(currentDirectory.isDirectory &&
             currentDirectory.canonicalFile.parentFile == currentDirectory.parentFile?.canonicalFile
@@ -375,7 +383,7 @@ object DatabaseBackup {
             "مسیر پوشه پیوست‌های فعلی معتبر نیست؛ بازیابی برای حفظ داده متوقف شد."
         }
         currentDirectory.listFiles().orEmpty()
-            .filterNot { DocumentAttachmentStore.isSafeStoredFileName(it.name) }
+            .filterNot { it.name in archivedFileNames }
             .forEach { existing ->
                 require(!Files.isSymbolicLink(existing.toPath()) && existing.isFile &&
                     existing.canonicalFile.parentFile == currentDirectory.canonicalFile) {
