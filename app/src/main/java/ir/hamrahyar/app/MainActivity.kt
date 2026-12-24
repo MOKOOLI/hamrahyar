@@ -90,6 +90,7 @@ import ir.hamrahyar.app.data.LifeEntryEntity
 import ir.hamrahyar.app.data.TaskEntity
 import ir.hamrahyar.app.reminders.ReminderScheduler
 import ir.hamrahyar.app.reminders.ReminderAudioSettings
+import ir.hamrahyar.app.reminders.ReminderAudioStore
 import ir.hamrahyar.app.reminders.ScheduledCommunicationsScreen
 import ir.hamrahyar.app.documents.DocumentHubScreen
 import ir.hamrahyar.app.shopping.ShoppingHubScreen
@@ -111,7 +112,8 @@ private data class PendingReminder(
     val repeatIntervalDays: Int? = null,
     val soundPreset: String = ReminderAudioSettings.SOUND_NOTIFICATION,
     val vibrationPattern: String = ReminderAudioSettings.VIBRATION_DEFAULT,
-    val customSoundUri: String? = null
+    val customSoundUri: String? = null,
+    val customSoundFileName: String? = null
 )
 
 private fun enqueueReminder(context: Context, reminder: PendingReminder) {
@@ -119,7 +121,7 @@ private fun enqueueReminder(context: Context, reminder: PendingReminder) {
         ReminderScheduler.scheduleRecurring(
             context, reminder.id, reminder.title, reminder.dueAtMillis,
             reminder.repeatIntervalDays, reminder.message,
-            reminder.soundPreset, reminder.vibrationPattern, reminder.customSoundUri
+            reminder.soundPreset, reminder.vibrationPattern, reminder.customSoundUri, reminder.customSoundFileName
         )
     } else {
         ReminderScheduler.schedule(
@@ -189,6 +191,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     var selectedReminderSound by remember { mutableStateOf(ReminderAudioSettings.SOUND_NOTIFICATION) }
     var selectedReminderVibration by remember { mutableStateOf(ReminderAudioSettings.VIBRATION_DEFAULT) }
     var selectedCustomSoundUri by remember { mutableStateOf<String?>(null) }
+    var selectedCustomAudio by remember { mutableStateOf<ReminderAudioStore.StoredAudio?>(null) }
     var soundMenuExpanded by remember { mutableStateOf(false) }
     var vibrationMenuExpanded by remember { mutableStateOf(false) }
     var pendingReminder by remember { mutableStateOf<PendingReminder?>(null) }
@@ -197,9 +200,15 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
 
     val taskAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            selectedCustomSoundUri = uri.toString()
-            selectedReminderSound = ReminderAudioSettings.SOUND_CUSTOM
+            runCatching { ReminderAudioStore.copyFromUri(context, uri) }
+                .onSuccess { audio ->
+                    selectedCustomAudio = audio
+                    selectedCustomSoundUri = null
+                    selectedReminderSound = ReminderAudioSettings.SOUND_CUSTOM
+                }
+                .onFailure { error ->
+                    Toast.makeText(context, error.message ?: "ذخیره فایل صوتی انجام نشد.", Toast.LENGTH_LONG).show()
+                }
         }
     }
 
@@ -220,9 +229,10 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
         repeatIntervalDays: Int? = null,
         soundPreset: String = ReminderAudioSettings.SOUND_NOTIFICATION,
         vibrationPattern: String = ReminderAudioSettings.VIBRATION_DEFAULT,
-        customSoundUri: String? = null
+        customSoundUri: String? = null,
+        customSoundFileName: String? = null
     ) {
-        val reminder = PendingReminder(taskId, title, due, message, repeatIntervalDays, soundPreset, vibrationPattern, customSoundUri)
+        val reminder = PendingReminder(taskId, title, due, message, repeatIntervalDays, soundPreset, vibrationPattern, customSoundUri, customSoundFileName)
         // Persist the WorkManager schedule even if Android notification permission is denied.
         // Recurring work can then keep its calendar cadence and start notifying if permission
         // is granted later, instead of silently losing the schedule at creation time.
@@ -298,6 +308,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         selectedPriority = 2
                         dueAtMillis = null
                         selectedCustomSoundUri = null
+                        selectedCustomAudio = null
                         selectedReminderSound = ReminderAudioSettings.SOUND_NOTIFICATION
                         selectedReminderVibration = ReminderAudioSettings.VIBRATION_DEFAULT
                         showAddDialog = true
@@ -486,6 +497,9 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                 selectedReminderSound = ReminderAudioSettings.normalizeSound(task.reminderSound)
                                 selectedReminderVibration = ReminderAudioSettings.normalizeVibration(task.reminderVibration)
                                 selectedCustomSoundUri = task.customSoundUri
+                                selectedCustomAudio = task.customSoundFileName?.let { name ->
+                                    ReminderAudioStore.StoredAudio(name, task.customSoundMimeType ?: "", task.customSoundSizeBytes ?: 0L, task.customSoundSha256 ?: "", "صدای ذخیره‌شده")
+                                }
                                 showAddDialog = true
                             }, onToggle = {
                                 scope.launch(Dispatchers.IO) {
@@ -496,7 +510,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                     scheduleReminder(task.id, task.title, it,
                                         soundPreset = task.reminderSound,
                                         vibrationPattern = task.reminderVibration,
-                                        customSoundUri = task.customSoundUri)
+                                        customSoundUri = task.customSoundUri,
+                                        customSoundFileName = task.customSoundFileName)
                                 }
                             }, onDelete = {
                                 scope.launch(Dispatchers.IO) {
@@ -585,9 +600,9 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                 }
                             }
                         }
-                        OutlinedButton(onClick = { taskAudioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) { Text(selectedCustomSoundUri?.let { "فایل صوتی انتخاب‌شده" } ?: "انتخاب فایل صوتی از گوشی") }
+                        OutlinedButton(onClick = { taskAudioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedCustomAudio != null || selectedCustomSoundUri != null) "فایل صوتی انتخاب‌شده" else "انتخاب فایل صوتی از گوشی") }
                         OutlinedButton(onClick = {
-                            ReminderAudioSettings.preview(context, selectedReminderSound, selectedCustomSoundUri)
+                            ReminderAudioSettings.preview(context, selectedReminderSound, selectedCustomSoundUri, selectedCustomAudio?.storedFileName)
                         }, modifier = Modifier.fillMaxWidth()) {
                             Text("پیش‌شنیدن صدا")
                         }
@@ -607,6 +622,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         val sound = selectedReminderSound
                         val vibration = selectedReminderVibration
                         val customUri = selectedCustomSoundUri
+                        val customAudio = selectedCustomAudio
                         val existing = editingTask
                         scope.launch {
                             val id = withContext(Dispatchers.IO) {
@@ -614,20 +630,25 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                     database.taskDao().insert(
                                         TaskEntity(title = title, category = category,
                                             priority = priority, dueAtMillis = due,
-                                            reminderSound = sound, reminderVibration = vibration, customSoundUri = customUri)
+                                            reminderSound = sound, reminderVibration = vibration, customSoundUri = customUri,
+                                            customSoundFileName = customAudio?.storedFileName, customSoundMimeType = customAudio?.mimeType,
+                                            customSoundSizeBytes = customAudio?.sizeBytes, customSoundSha256 = customAudio?.sha256)
                                     )
                                 } else {
                                     database.taskDao().update(
                                         existing.copy(title = title, category = category,
                                             priority = priority, dueAtMillis = due,
                                             reminderSound = sound, reminderVibration = vibration,
-                                            customSoundUri = customUri)
+                                            customSoundUri = customUri, customSoundFileName = customAudio?.storedFileName,
+                                            customSoundMimeType = customAudio?.mimeType, customSoundSizeBytes = customAudio?.sizeBytes,
+                                            customSoundSha256 = customAudio?.sha256)
                                     )
                                     existing.id
                                 }
                             }
                             if (due != null) scheduleReminder(id, title, due,
-                                soundPreset = sound, vibrationPattern = vibration, customSoundUri = customUri)
+                                soundPreset = sound, vibrationPattern = vibration, customSoundUri = customUri,
+                                customSoundFileName = customAudio?.storedFileName)
                             else ReminderScheduler.cancel(context, id)
                         }
                         editingTask = null
@@ -638,6 +659,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         selectedReminderSound = ReminderAudioSettings.SOUND_NOTIFICATION
                         selectedReminderVibration = ReminderAudioSettings.VIBRATION_DEFAULT
                         selectedCustomSoundUri = null
+                        selectedCustomAudio = null
                         showAddDialog = false
                     }) { Text(if (editingTask == null) "ثبت کار" else "ذخیره تغییرات") }
                 },
