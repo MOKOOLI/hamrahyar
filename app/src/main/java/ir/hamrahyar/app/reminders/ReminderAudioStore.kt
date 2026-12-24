@@ -43,6 +43,7 @@ object ReminderAudioStore {
         val temporary = File(directory, ".$name.tmp")
         val digest = MessageDigest.getInstance("SHA-256")
         var size = 0L
+        var committed = false
         try {
             val input = resolver.openInputStream(uri)
                 ?: throw IllegalArgumentException("فایل صوتی قابل خواندن نیست.")
@@ -65,11 +66,13 @@ object ReminderAudioStore {
                 "محتوای فایل با قالب صوتی اعلام‌شده سازگار نیست."
             }
             require(temporary.renameTo(target)) { "ذخیره امن فایل صوتی انجام نشد." }
+            committed = true
             return StoredAudio(name, mime, size, digest.digest().toHex(), displayName)
-        } catch (failure: Throwable) {
-            temporary.delete()
-            target.delete()
-            throw failure
+        } finally {
+            if (!committed) {
+                temporary.delete()
+                target.delete()
+            }
         }
     }
 

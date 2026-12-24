@@ -24,6 +24,7 @@ class ReminderAudioStoreTest {
         assertTrue(signature("OggS".toByteArray() + ByteArray(8), "audio/ogg"))
         assertTrue(signature("fLaC".toByteArray() + ByteArray(8), "audio/flac"))
         assertTrue(signature(byteArrayOf(0xFF.toByte(), 0xFB.toByte(), 0, 0), "audio/mpeg"))
+        assertTrue(signature(byteArrayOf(0xFF.toByte(), 0xF1.toByte(), 0x50, 0), "audio/aac"))
     }
 
     @Test fun rejectsMismatchedAndTruncatedSignatures() {
@@ -31,6 +32,8 @@ class ReminderAudioStoreTest {
         assertFalse(signature("RIFF0000WAVE".toByteArray(), "audio/mp4"))
         assertFalse(signature("fLaC".toByteArray(), "audio/wav"))
         assertFalse(signature(ByteArray(12), "audio/ogg"))
+        assertFalse(signature(byteArrayOf(0xFF.toByte(), 0xE1.toByte(), 0x50, 0), "audio/aac"))
+        assertFalse(signature(byteArrayOf(0xFF.toByte()), "audio/aac"))
     }
 
     private fun signature(bytes: ByteArray, mime: String): Boolean {
