@@ -1,6 +1,7 @@
 package ir.hamrahyar.app.markets
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -134,7 +135,7 @@ private fun AdvanceAlertPicker(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall)
-        androidx.compose.material3.Box {
+        Box {
             TextButton(onClick = { expanded = true }) {
                 Text(selectedLabel)
             }
