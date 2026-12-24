@@ -166,6 +166,9 @@ internal object BackupArchiveCodec {
                 require(first.name == MANIFEST_ENTRY && !first.isDirectory) {
                     "فهرست نسخه پشتیبان پیدا نشد."
                 }
+                // The manifest is consumed before the archive-entry loop; include it in
+                // the seen set so the final exact-entry check accounts for every entry.
+                seen.add(first.name)
                 val manifestBytes = readBounded(zip, MAX_MANIFEST_BYTES)
                 zip.closeEntry()
                 val manifest = Properties().apply { load(ByteArrayInputStream(manifestBytes)) }
