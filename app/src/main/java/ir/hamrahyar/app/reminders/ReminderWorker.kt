@@ -80,6 +80,7 @@ class ReminderWorker(
                     putExtra(KEY_SOUND_PRESET, soundPreset)
                     putExtra(KEY_VIBRATION_PATTERN, vibrationPattern)
                     putExtra(KEY_CUSTOM_SOUND_URI, customSoundUri)
+                    putExtra(KEY_CUSTOM_SOUND_FILE_NAME, customSoundFileName)
                     putExtra(ReminderActionReceiver.EXTRA_SNOOZE_MINUTES, minutes)
                 }
                 val pendingIntent = android.app.PendingIntent.getBroadcast(
