@@ -29,7 +29,13 @@ private data class LocalOccasion(
  */
 private fun occasionForToday(): LocalOccasion? {
     val now = System.currentTimeMillis()
-    val persianDate = PersianDateFormatter.format(now, "M-d")
+    val persianDate = PersianDateFormatter.format(now, "M-d").map { digit ->
+        when (digit) {
+            in '۰'..'۹' -> ('0'.code + digit.code - '۰'.code).toChar()
+            in '٠'..'٩' -> ('0'.code + digit.code - '٠'.code).toChar()
+            else -> digit
+        }
+    }.joinToString("")
     val persianOccasion = when (persianDate) {
         "1-1" -> LocalOccasion("نوروز", "🌱🌸", "سال نو مبارک! سالی سرشار از سلامتی و اتفاق‌های خوب داشته باشی.")
         "1-2", "1-3" -> LocalOccasion("روزهای آغاز نوروز", "🌷🪻", "بهار و روزهای تازه بر تو مبارک.")

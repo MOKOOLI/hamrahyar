@@ -473,7 +473,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFF087F72))
+                    colors = CardDefaults.cardColors(containerColor = profilePrimaryColor(selectedTheme))
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(18.dp),
