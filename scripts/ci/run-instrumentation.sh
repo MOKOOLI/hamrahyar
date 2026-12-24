@@ -27,14 +27,51 @@ capture_emulator_diagnostics() {
   timeout 20s adb logcat -b all -d -v threadtime > app/build/diagnostics/emulator-logcat-health-gate.txt 2>&1 || true
 }
 
-if ! wait_for_android_services; then
-  echo "Android services did not become ready; attempting one emulator reboot."
+recover_android_services() {
+  echo "Attempting to reconnect to the existing emulator."
+  adb reconnect offline >/dev/null 2>&1 || true
+  if wait_for_android_services; then
+    return 0
+  fi
+
+  echo "Android services are still unavailable; attempting one emulator reboot."
   adb reboot || true
-  if ! wait_for_android_services; then
-    echo "Android emulator remained unhealthy after one reboot."
+  wait_for_android_services
+}
+
+if ! wait_for_android_services; then
+  echo "Android services did not become ready during initial health check."
+  if ! recover_android_services; then
+    echo "Android emulator remained unhealthy after recovery."
     capture_emulator_diagnostics
     exit 1
   fi
 fi
 
+echo "Starting Android instrumentation tests."
+if gradle :app:connectedDebugAndroidTest --no-daemon; then
+  exit 0
+fi
+
+test_exit_code=$?
+echo "Instrumentation command failed with exit code $test_exit_code."
+capture_emulator_diagnostics
+
+# Retry only when the emulator's package/activity services are actually down.
+# A genuine test assertion failure on a healthy emulator must remain a failure.
+if adb get-state >/dev/null 2>&1 &&
+  adb shell cmd package list packages >/dev/null 2>&1 &&
+  adb shell cmd activity get-current-user >/dev/null 2>&1; then
+  echo "Emulator services are healthy; not retrying a likely test/code failure."
+  exit "$test_exit_code"
+fi
+
+echo "Emulator services became unavailable during instrumentation; recovering once."
+if ! recover_android_services; then
+  echo "Emulator recovery failed; preserving the original instrumentation failure."
+  capture_emulator_diagnostics
+  exit "$test_exit_code"
+fi
+
+echo "Retrying instrumentation once after emulator recovery."
 gradle :app:connectedDebugAndroidTest --no-daemon
