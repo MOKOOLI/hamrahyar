@@ -16,6 +16,14 @@ class ReminderTypeTest {
     }
 
     @Test
+    fun personalReminderTypesAreAvailableAndPeriodNotificationIsDiscreet() {
+        assertEquals("period", ReminderType.PERIOD.key)
+        assertEquals("installment", ReminderType.INSTALLMENT.key)
+        assertEquals("custom_note", ReminderType.CUSTOM_NOTE.key)
+        assertEquals("یادآوری شخصی شما رسیده است.", ReminderType.PERIOD.notificationMessage)
+    }
+
+    @Test
     fun unknownStoredKeyFallsBackToGeneralReminder() {
         assertEquals(ReminderType.GENERAL, ReminderType.fromKey("unknown"))
         assertEquals(ReminderType.GENERAL, ReminderType.fromKey(null))

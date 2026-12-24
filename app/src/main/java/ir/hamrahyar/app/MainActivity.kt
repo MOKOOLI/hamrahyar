@@ -1213,8 +1213,11 @@ private fun LifeHubScreen(
     database: HamrahYarDatabase,
     modifier: Modifier = Modifier,
     onScheduleReminder: (Long, String, Long, String, Int?, String, String, String?, String?) -> Unit
-) {    val modules = listOf("اسناد و مدارک", "خانه و خانواده", "خودرو",
-        "سلامت و یادآوری", "کار و تحصیل", "سفر و برنامه‌ریزی", "قبض‌ها و پرداخت‌های دوره‌ای")
+) {    val modules = listOf(
+        "اسناد و مدارک", "خانه و خانواده", "خودرو", "سلامت و یادآوری",
+        "سلامت بانوان", "اقساط و پرداخت‌های دوره‌ای", "یادداشت‌های دلخواه",
+        "کار و تحصیل", "سفر و برنامه‌ریزی"
+    )
     var selectedModule by remember { mutableStateOf(modules.first()) }
     val entries by database.lifeEntryDao().observeModule(selectedModule).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
@@ -1526,11 +1529,36 @@ private fun LifeHubScreen(
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text(dueAt?.let { "ساعت یادآوری: " + formatPersianTime(it) } ?: "ابتدا تاریخ را انتخاب کن")
                     }
-                    OutlinedButton(enabled = dueAt != null, onClick = { repeatMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text("تکرار یادآوری: " + when (repeatIntervalDays) {
+                    OutlinedButton(
+                        enabled = dueAt != null && reminderType != ReminderType.PERIOD,
+                        onClick = { repeatMenuExpanded = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (reminderType == ReminderType.PERIOD) {
+                            "چرخه بعدی را با ثبت تاریخ جدید تنظیم کن"
+                        } else "تکرار یادآوری: " + when (repeatIntervalDays) {
                             1 -> "روزانه"; 7 -> "هفتگی"; 30 -> "ماهانه شمسی"
                             365 -> "سالانه شمسی"; else -> "بدون تکرار"
                         })
+                    }
+                    if (reminderType == ReminderType.PERIOD) {
+                        Text(
+                            "برای حفظ دقت و حریم خصوصی، تاریخ دورهٔ بعد را خودت ثبت کن؛ همراه‌یار چرخه یا تاریخ پریود را حدس نمی‌زند. عنوان اعلان را می‌توانی محرمانه انتخاب کنی.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    } else if (reminderType == ReminderType.INSTALLMENT) {
+                        Text(
+                            "نام قسط، مبلغ، تاریخ و ساعت پرداخت را ثبت کن؛ یادداشت و هشدار صوتی هم قابل تنظیم است.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    } else if (reminderType == ReminderType.CUSTOM_NOTE) {
+                        Text(
+                            "هر یادداشت دلخواه، متن، نشانی یا کاری را بنویس و برایش زمان هشدار تعیین کن.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
                     }
                     DropdownMenu(expanded = repeatMenuExpanded, onDismissRequest = { repeatMenuExpanded = false }) {
                         listOf(null to "بدون تکرار", 1 to "روزانه", 7 to "هفتگی",

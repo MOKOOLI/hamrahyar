@@ -66,6 +66,15 @@ class ReminderWorker(
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle(title)
                 .setContentText(message)
+                // Keep reminder details off the lock screen; the user can still see them after unlocking.
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setPublicVersion(
+                    NotificationCompat.Builder(applicationContext, channelId)
+                        .setSmallIcon(android.R.drawable.ic_dialog_info)
+                        .setContentTitle("یادآوری همراه‌یار")
+                        .setContentText("یک یادآوری شخصی دارید.")
+                        .build()
+                )
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .addAction(android.R.drawable.checkbox_on_background, "انجام شد", acknowledgePendingIntent)
                 .setAutoCancel(true)
