@@ -143,14 +143,19 @@ class MainActivity : ComponentActivity() {
         val database = HamrahYarDatabase.getInstance(applicationContext)
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val removedOrphans = ir.hamrahyar.app.documents.DocumentAttachmentStore.storageMutex.withLock {
-                    val knownAttachmentNames = database.documentAttachmentDao().getAll()
-                        .mapTo(mutableSetOf()) { it.storedFileName }
-                    ir.hamrahyar.app.documents.DocumentAttachmentStore
-                        .removeOrphanedPrivateFiles(applicationContext, knownAttachmentNames)
-                }
-                if (removedOrphans > 0) {
-                    Log.i("DocumentAttachments", "تعداد فایل‌های موقت/یتیم پاک‌شده: $removedOrphans")
+                runCatching {
+                    ir.hamrahyar.app.documents.DocumentAttachmentStore.storageMutex.withLock {
+                        val knownAttachmentNames = database.documentAttachmentDao().getAll()
+                            .mapTo(mutableSetOf()) { it.storedFileName }
+                        ir.hamrahyar.app.documents.DocumentAttachmentStore
+                            .removeOrphanedPrivateFiles(applicationContext, knownAttachmentNames)
+                    }
+                }.onSuccess { removedOrphans ->
+                    if (removedOrphans > 0) {
+                        Log.i("DocumentAttachments", "تعداد فایل‌های موقت/یتیم پاک‌شده: $removedOrphans")
+                    }
+                }.onFailure { error ->
+                    Log.w("DocumentAttachments", "پاک‌سازی فایل‌های اضافی انجام نشد؛ ادامهٔ بازیابی یادآورها حفظ می‌شود.", error)
                 }
                 database.taskDao().getAllForAudioMigration().forEach { task ->
                     if (!task.customSoundUri.isNullOrBlank() && task.customSoundFileName.isNullOrBlank()) {
@@ -190,11 +195,14 @@ class MainActivity : ComponentActivity() {
                     .mapNotNullTo(mutableSetOf()) { it.customSoundFileName } +
                     database.lifeEntryDao().getAllForAudioMigration()
                         .mapNotNull { it.customSoundFileName }
-                val removedAudioFiles = ReminderAudioStore.removeOrphanedPrivateFiles(
-                    applicationContext, referencedAudioNames
-                )
-                if (removedAudioFiles > 0) {
-                    Log.i("ReminderAudioMigration", "تعداد فایل‌های صوتی بدون ارجاع پاک‌شده: $removedAudioFiles")
+                runCatching {
+                    ReminderAudioStore.removeOrphanedPrivateFiles(applicationContext, referencedAudioNames)
+                }.onSuccess { removedAudioFiles ->
+                    if (removedAudioFiles > 0) {
+                        Log.i("ReminderAudioMigration", "تعداد فایل‌های صوتی بدون ارجاع پاک‌شده: $removedAudioFiles")
+                    }
+                }.onFailure { error ->
+                    Log.w("ReminderAudioMigration", "پاک‌سازی فایل‌های صوتی اضافی انجام نشد؛ زمان‌بندی یادآورها ادامه پیدا می‌کند.", error)
                 }
                 database.taskDao().getPendingReminders().forEach { task ->
                     val due = task.dueAtMillis ?: return@forEach
