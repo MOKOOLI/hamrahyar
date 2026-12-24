@@ -186,6 +186,16 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                val referencedAudioNames = database.taskDao().getAllForAudioMigration()
+                    .mapNotNullTo(mutableSetOf()) { it.customSoundFileName } +
+                    database.lifeEntryDao().getAllForAudioMigration()
+                        .mapNotNull { it.customSoundFileName }
+                val removedAudioFiles = ReminderAudioStore.removeOrphanedPrivateFiles(
+                    applicationContext, referencedAudioNames
+                )
+                if (removedAudioFiles > 0) {
+                    Log.i("ReminderAudioMigration", "تعداد فایل‌های صوتی بدون ارجاع پاک‌شده: $removedAudioFiles")
+                }
                 database.taskDao().getPendingReminders().forEach { task ->
                     val due = task.dueAtMillis ?: return@forEach
                     ReminderScheduler.schedule(
