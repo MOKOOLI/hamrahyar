@@ -124,7 +124,7 @@ object ReminderAudioStore {
     }
 
     internal fun isSafeTemporaryStoredFileName(name: String): Boolean =
-        name.matches(Regex("\\\\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\\\.(mp3|m4a|aac|wav|ogg|opus|flac)\\\\.tmp"))
+        name.matches(Regex("\\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(mp3|m4a|aac|wav|ogg|opus|flac)\\.tmp"))
 
     internal fun isSafeStoredFileName(name: String): Boolean =
         name.matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(mp3|m4a|aac|wav|ogg|opus|flac)"))
