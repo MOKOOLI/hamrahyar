@@ -8,11 +8,18 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /** Copies selected audio into private storage; the provider URI is not retained as the source of truth. */
 object ReminderAudioStore {
     const val MAX_FILE_SIZE_BYTES = 20L * 1024L * 1024L
     const val AUDIO_DIRECTORY = "reminder-audio"
+
+    /** Serializes audio file mutations with backup snapshots and archive restoration. */
+    private val storageLock = ReentrantLock()
+
+    internal fun <T> withStorageLock(block: () -> T): T = storageLock.withLock(block)
 
     data class StoredAudio(
         val storedFileName: String,
@@ -28,7 +35,11 @@ object ReminderAudioStore {
         "audio/opus" to ".opus", "audio/flac" to ".flac"
     )
 
-    fun copyFromUri(context: Context, uri: Uri): StoredAudio {
+    fun copyFromUri(context: Context, uri: Uri): StoredAudio = withStorageLock {
+        copyFromUriLocked(context, uri)
+    }
+
+    private fun copyFromUriLocked(context: Context, uri: Uri): StoredAudio {
         val resolver = context.contentResolver
         val mime = resolver.getType(uri)?.substringBefore(';')?.lowercase()
             ?: throw IllegalArgumentException("نوع فایل صوتی مشخص نیست.")
@@ -84,15 +95,17 @@ object ReminderAudioStore {
         return file
     }
 
-    fun verify(context: Context, audio: StoredAudio): File {
+    fun verify(context: Context, audio: StoredAudio): File = withStorageLock {
         val file = resolve(context, audio.storedFileName)
         require(file.length() == audio.sizeBytes) { "اندازه فایل صوتی تغییر کرده است." }
         require(sha256(file).equals(audio.sha256, true)) { "صحت فایل صوتی یادآور تأیید نشد." }
         require(hasExpectedSignature(file, audio.mimeType)) { "قالب فایل صوتی معتبر نیست." }
-        return file
+        file
     }
 
-    fun delete(context: Context, name: String): Boolean = resolve(context, name).delete()
+    fun delete(context: Context, name: String): Boolean = withStorageLock {
+        resolve(context, name).delete()
+    }
 
     internal fun isSafeStoredFileName(name: String): Boolean =
         name.matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(mp3|m4a|aac|wav|ogg|opus|flac)"))
