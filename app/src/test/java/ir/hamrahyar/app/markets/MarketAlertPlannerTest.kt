@@ -84,7 +84,6 @@ class MarketAlertPlannerTest {
                     preOpenMinutes = null, preCloseMinutes = 10
                 )
             ),
-            deviceZone = ZoneId.of("Asia/Tokyo")
         )
         assertEquals(1, events.size)
         assertEquals(
@@ -101,7 +100,6 @@ class MarketAlertPlannerTest {
             days = 1,
             preferencesByMarket = mapOf(MarketId.NYSE to MarketAlertPreferences()),
             holidaysByMarket = mapOf(MarketId.NYSE to setOf(holiday)),
-            deviceZone = ZoneId.of("America/New_York")
         )
         assertTrue(events.isEmpty())
     }

@@ -83,19 +83,22 @@ fun MarketHubScreen(modifier: Modifier = Modifier) {
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(MarketSchedule.supportedMarkets, key = { it.name }) { market ->
-                val sessions = MarketSchedule.sessionsFor(market, today)
+                val marketToday = LocalDate.now(market.zoneId)
+                val sessions = MarketSchedule.sessionsFor(market, marketToday)
                 val alert = preferences[market] ?: MarketAlertPreferences()
                 Card(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(market.title, fontWeight = FontWeight.SemiBold)
+                        Text("تاریخ محلی بورس: $marketToday", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.secondary)
                         Text("منطقه زمانی بورس: ${market.zoneId.id}", style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary)
                         if (sessions.isEmpty()) {
                             Text("طبق الگوی هفتگی، امروز جلسه عادی ندارد.", style = MaterialTheme.typography.bodyMedium)
                         } else {
                             sessions.forEach { session ->
-                                val localStart = session.startsAt(today).withZoneSameInstant(deviceZone).format(deviceTime)
-                                val localEnd = session.endsAt(today).withZoneSameInstant(deviceZone).format(deviceTime)
+                                val localStart = session.startsAt(marketToday).withZoneSameInstant(deviceZone).format(deviceTime)
+                                val localEnd = session.endsAt(marketToday).withZoneSameInstant(deviceZone).format(deviceTime)
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(session.phase.label, style = MaterialTheme.typography.bodySmall)
                                     Text(

@@ -2,7 +2,6 @@ package ir.hamrahyar.app.markets
 
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 
 enum class MarketAlertKind(val label: String) {
     PRE_OPEN("پیش از شروع"),
@@ -72,8 +71,7 @@ object MarketAlertPlanner {
         from: Instant,
         days: Int,
         preferencesByMarket: Map<MarketId, MarketAlertPreferences>,
-        holidaysByMarket: Map<MarketId, Set<LocalDate>> = emptyMap(),
-        deviceZone: ZoneId = ZoneId.systemDefault()
+        holidaysByMarket: Map<MarketId, Set<LocalDate>> = emptyMap()
     ): List<MarketAlertEvent> {
         require(days in 1..31)
         val until = from.plusSeconds(days * 24L * 60L * 60L)
