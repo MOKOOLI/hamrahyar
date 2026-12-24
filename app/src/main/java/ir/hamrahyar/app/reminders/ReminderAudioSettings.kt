@@ -2,6 +2,7 @@ package ir.hamrahyar.app.reminders
 import android.content.Context
 import android.media.RingtoneManager
 import android.net.Uri
+import androidx.core.content.FileProvider
 import java.security.MessageDigest
 /** Local presets; Android notification channels are immutable after creation. */
 object ReminderAudioSettings {
@@ -13,9 +14,9 @@ object ReminderAudioSettings {
  fun normalizeVibration(value:String?):String=vibrationOptions.firstOrNull{it.first==value}?.first?:VIBRATION_DEFAULT
  fun soundLabel(value:String)=soundOptions.first{it.first==normalizeSound(value)}.second
  fun vibrationLabel(value:String)=vibrationOptions.first{it.first==normalizeVibration(value)}.second
- fun channelId(sound:String,vibration:String,customUri:String?=null):String {
+ fun channelId(sound:String,vibration:String,customUri:String?=null,customFileName:String?=null):String {
   val key = if (normalizeSound(sound) == SOUND_CUSTOM) {
-   val uri = customUri?.takeIf { it.isNotBlank() }
+   val uri = customFileName?.takeIf { it.isNotBlank() } ?: customUri?.takeIf { it.isNotBlank() }
    if (uri == null) "custom_missing" else {
     val digest = MessageDigest.getInstance("SHA-256")
      .digest(uri.toByteArray(Charsets.UTF_8))
@@ -34,17 +35,27 @@ object ReminderAudioSettings {
   if(uriString.isNullOrBlank()) return false
   return runCatching { context.contentResolver.openAssetFileDescriptor(Uri.parse(uriString),"r")?.use { true } ?: false }.getOrDefault(false)
  }
- fun resolvedSoundUri(context:Context,preset:String,customUri:String?):Uri? {
+ fun resolvedSoundUri(context:Context,preset:String,customUri:String?,customFileName:String?=null):Uri? {
   if(normalizeSound(preset)==SOUND_CUSTOM) {
-   if(isCustomSoundAvailable(context,customUri)) return Uri.parse(customUri)
-   return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+   if (!customFileName.isNullOrBlank()) {
+   return runCatching {
+    val file = ReminderAudioStore.resolve(context, customFileName)
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    runCatching {
+     context.grantUriPermission("com.android.systemui", uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    uri
+   }.getOrElse { RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) }
+  }
+  if(isCustomSoundAvailable(context,customUri)) return Uri.parse(customUri)
+  return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
   }
   return soundUri(preset)
  }
  fun vibrationWaveform(preset:String):LongArray?=when(normalizeVibration(preset)){
   VIBRATION_OFF->null;VIBRATION_SHORT->longArrayOf(0L,140L);VIBRATION_RHYTHMIC->longArrayOf(0L,120L,100L,120L,220L,260L);else->longArrayOf(0L,220L)
  }
- fun preview(context:Context,preset:String,customUri:String?=null){val uri=resolvedSoundUri(context,preset,customUri)?:return;runCatching{RingtoneManager.getRingtone(context,uri)?.play()}}
+ fun preview(context:Context,preset:String,customUri:String?=null,customFileName:String?=null){val uri=resolvedSoundUri(context,preset,customUri,customFileName)?:return;runCatching{RingtoneManager.getRingtone(context,uri)?.play()}}
  fun previewVibration(context:Context,preset:String){
   val waveform=vibrationWaveform(preset)?:return
   runCatching {
