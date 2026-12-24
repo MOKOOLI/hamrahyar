@@ -301,7 +301,7 @@ internal object BackupArchiveCodec {
             "mp3" -> "audio/mpeg"
             "m4a" -> "audio/mp4"
             "aac" -> "audio/aac"
-            "wav" -> "audio/wav"
+            "wav" -> if (record.mimeType == "audio/x-wav") "audio/x-wav" else "audio/wav"
             "ogg" -> "audio/ogg"
             "opus" -> "audio/opus"
             "flac" -> "audio/flac"
