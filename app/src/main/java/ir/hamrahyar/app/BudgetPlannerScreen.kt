@@ -103,7 +103,7 @@ fun BudgetPlannerScreen(onBack: () -> Unit) {
         ) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("خلاصه تخصیص حقوق", fontWeight = FontWeight.Bold)
-                Text("حقوق ماهانه: ${salaryValue.toBudgetDigits()} تومان")
+                Text("حقوق ماهانه: ${salaryValue.toString().toBudgetDigits()} تومان")
                 Text("جمع هزینه‌های برنامه‌ریزی‌شده: ${allocated.toString().toBudgetDigits()} تومان")
                 Text(
                     if (remaining.signum() >= 0) "پس‌انداز و بودجه آزاد خودکار: ${remaining.toString().toBudgetDigits()} تومان"

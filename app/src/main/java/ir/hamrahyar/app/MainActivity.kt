@@ -490,6 +490,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color(0xFFE0F4EF)
                         )
+                        OccasionHighlightCard()
                     }
                 }
                 if (reminderPermissionDenied) {
@@ -1857,27 +1858,6 @@ private fun AboutContactScreen(modifier: Modifier = Modifier) {
                 Button(onClick = { uriHandler.openUri("mailto:mkoolivand14@gmail.com") },
                     modifier = Modifier.fillMaxWidth()) {
                     Text("ارسال ایمیل")
-                }
-            }
-        }
-
-        Card(shape = RoundedCornerShape(20.dp)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("گیت‌هاب", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("MOKOOLI / hamrahyar",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold, color = Color(0xFF087F72))
-                Button(onClick = {
-                    uriHandler.openUri("https://github.com/MOKOOLI/hamrahyar")
-                }, modifier = Modifier.fillMaxWidth()) {
-                    Text("مشاهده مخزن همراه‌یار")
-                }
-                TextButton(onClick = {
-                    uriHandler.openUri("https://github.com/MOKOOLI")
-                }, modifier = Modifier.fillMaxWidth()) {
-                    Text("مشاهده پروفایل GitHub")
                 }
             }
         }
