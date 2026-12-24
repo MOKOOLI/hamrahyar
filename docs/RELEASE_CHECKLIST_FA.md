@@ -16,14 +16,24 @@
 
 پیکربندی Gradle برای امضای Release با متغیرهای محیطی اضافه شده است. هیچ keystore یا رمز عبوری در Git ذخیره نمی‌شود.
 
-متغیرهای موردنیاز:
+دو پروفایل مستقل در Gradle تعریف شده‌اند:
 
-- `HAMRAHYAR_KEYSTORE_PATH`: مسیر فایل keystore روی runner یا سیستم سازنده.
-- `HAMRAHYAR_KEYSTORE_PASSWORD`: رمز keystore.
-- `HAMRAHYAR_KEY_ALIAS`: نام alias کلید.
-- `HAMRAHYAR_KEY_PASSWORD`: رمز کلید.
+**کلید اصلی برنامه (K_app)** برای APK مستقیم Release و امضای خروجی کافه‌بازار:
+- `HAMRAHYAR_APP_KEYSTORE_PATH`
+- `HAMRAHYAR_APP_KEYSTORE_PASSWORD`
+- `HAMRAHYAR_APP_KEY_ALIAS`
+- `HAMRAHYAR_APP_KEY_PASSWORD`
 
-ساخت Release بدون هر چهار مقدار معتبر عمداً باید متوقف شود. ساخت Debug به این مقادیر وابسته نیست.
+**کلید بارگذاری گوگل‌پلی (K_upload)** فقط برای AAB ارسالی به Play Console:
+- `HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PATH`
+- `HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PASSWORD`
+- `HAMRAHYAR_PLAY_UPLOAD_KEY_ALIAS`
+- `HAMRAHYAR_PLAY_UPLOAD_KEY_PASSWORD`
+
+ساخت `assembleRelease` بدون چهار مقدار K_app و ساخت `bundlePlay` بدون چهار مقدار K_upload عمداً متوقف می‌شود. ساخت Debug به هیچ‌کدام وابسته نیست. مسیرهای مجزای انتشار:
+- `bundlePlay`: AAB امضاشده با K_upload برای احراز هویت آپلود؛ Play App Signing باید K_app را به‌عنوان App signing key به کار ببرد.
+- `bundleBazaar`: AAB بدون امضای Gradle؛ سپس ابزار رسمی Bazaar Bundle Signer با K_app فایل BIN امضاشده را تولید می‌کند.
+- `assembleRelease`: APK نصب‌پذیر با K_app برای آزمون و مسیر APK بازار در صورت نیاز پنل.
 
 ### کارهای لازم پیش از امضا
 
@@ -160,6 +170,7 @@
 
 ### وضعیت پیاده‌سازی در مخزن
 
-- پیکربندی فعلی Gradle یک signing config با متغیرهای عمومی `HAMRAHYAR_KEYSTORE_*` دارد؛ این تنظیم هنوز تفکیک عملیاتی K_app و K_upload را به‌صورت دو پروفایل مستقل پیاده‌سازی نکرده است.
-- در مرحلهٔ بعد، پس از تأیید ایجاد K_app در محیط امن مالک، پیکربندی ساخت به دو مسیر روشن تفکیک شود: Play AAB با K_upload و خروجی/Bundle Signer بازار با K_app. رمزها از ورودی امن محیطی/CI secrets خوانده شوند.
+- Gradle اکنون دو پروفایل مستقل K_app و K_upload دارد: `release` از K_app، `play` از K_upload و `bazaar` یک AAB بدون امضای Gradle برای تولید BIN با ابزار رسمی بازار.
+- taskهای `assembleRelease`، `bundlePlay` و `bundleBazaar` مسیرهای جدا دارند؛ ساخت Play و Release با نبود credentialهای مربوطه عمداً fail می‌شود.
+- هنوز باید build واقعی با دو keystore مستقل آزمایش شود، ابزار رسمی Bazaar Bundle Signer در مسیر انتشار قرار گیرد و گواهی APKهای تحویلی دو فروشگاه با K_app تطبیق داده شود.
 - هیچ کلید خصوصی یا رمز واقعی برای انجام این تغییر لازم نیست و نباید در اختیار دستیار یا مخزن قرار گیرد.
