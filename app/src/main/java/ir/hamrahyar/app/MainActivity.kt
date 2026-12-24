@@ -1494,7 +1494,14 @@ private fun LifeHubScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("عنوان") }, singleLine = true)
                     OutlinedTextField(value = details, onValueChange = { details = it },
-                        label = { Text("توضیحات، نشانی یا جزئیات") }, minLines = 2)
+                        label = {
+                            Text(when (reminderType) {
+                                ReminderType.PERIOD -> "یادداشت خصوصی (اختیاری)"
+                                ReminderType.INSTALLMENT -> "جزئیات قسط، شناسه یا توضیح پرداخت"
+                                ReminderType.CUSTOM_NOTE -> "متن یادداشت دلخواه"
+                                else -> "توضیحات، نشانی یا جزئیات"
+                            })
+                        }, minLines = 2)
                     OutlinedButton(onClick = { reminderTypeMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("نوع یادآوری: ${reminderType.label}")
                     }
