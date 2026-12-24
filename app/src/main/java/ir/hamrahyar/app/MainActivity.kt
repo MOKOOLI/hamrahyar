@@ -1498,14 +1498,12 @@ private fun LifeHubScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("عنوان") }, singleLine = true)
                     OutlinedTextField(value = details, onValueChange = { details = it },
-                        label = {
-                            Text(when (reminderType) {
-                                ReminderType.PERIOD -> "یادداشت خصوصی (اختیاری)"
-                                ReminderType.INSTALLMENT -> "جزئیات قسط، شناسه یا توضیح پرداخت"
-                                ReminderType.CUSTOM_NOTE -> "متن یادداشت دلخواه"
-                                else -> "توضیحات، نشانی یا جزئیات"
-                            })
-                        }, minLines = 2)
+                        label = { Text(reminderType.detailsFieldLabel) }, minLines = 2)
+                    if (reminderType.detailsGuidance.isNotBlank()) {
+                        Text(reminderType.detailsGuidance,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary)
+                    }
                     OutlinedButton(onClick = { reminderTypeMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("نوع یادآوری: ${reminderType.label}")
                     }
@@ -1520,7 +1518,7 @@ private fun LifeHubScreen(
                     }
                     OutlinedTextField(value = amount, onValueChange = {
                         amount = it.normalizeDigits().filter { ch -> ch in '0'..'9' }
-                    }, label = { Text("مبلغ به تومان (اختیاری)") }, singleLine = true)
+                    }, label = { Text(reminderType.amountFieldLabel) }, singleLine = true)
                     OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
                         Text(dueAt?.let { "تاریخ: " + PersianDateFormatter.format(it) } ?: "تعیین تاریخ اختیاری")
                     }

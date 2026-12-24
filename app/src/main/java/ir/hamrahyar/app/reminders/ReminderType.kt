@@ -49,3 +49,68 @@ enum class ReminderType(val key: String, val label: String, val notificationMess
             entries.firstOrNull { it.key == key } ?: GENERAL
     }
 }
+
+
+/** Context-aware prompts for the shared life-reminder form. */
+val ReminderType.detailsFieldLabel: String
+    get() = when (this) {
+        ReminderType.PERIOD -> "یادداشت خصوصی (اختیاری)"
+        ReminderType.INSTALLMENT -> "جزئیات قسط، شناسه یا توضیح پرداخت"
+        ReminderType.CUSTOM_NOTE -> "متن یادداشت دلخواه"
+        ReminderType.DOCTOR, ReminderType.SPECIALIST -> "پزشک، تخصص، نشانی، تلفن و مدارک"
+        ReminderType.DENTIST -> "نام مرکز، نشانی، تلفن و نکات مراجعه"
+        ReminderType.LAB -> "نام آزمایشگاه، نشانی و آمادگی لازم"
+        ReminderType.IMAGING -> "مرکز تصویربرداری، نشانی و آمادگی لازم"
+        ReminderType.VACCINATION -> "مرکز، نوع واکسن و اطلاعات نوبت"
+        ReminderType.PRESCRIPTION_REFILL, ReminderType.MEDICINE -> "نام دارو، دوز طبق نسخه و جزئیات تهیه"
+        ReminderType.ONLINE_MEETING -> "پیوند جلسه، دستورجلسه و اطلاعات ورود"
+        ReminderType.WORK_MEETING, ReminderType.PERSONAL_MEETING, ReminderType.INTERVIEW ->
+            "مکان یا پیوند، افراد، موضوع و دستورجلسه"
+        ReminderType.PAYMENT, ReminderType.RENT, ReminderType.INSURANCE, ReminderType.TAX ->
+            "شناسه پرداخت، گیرنده، روش پرداخت و توضیحات"
+        ReminderType.PHONE -> "شماره تماس، نام مخاطب و موضوع گفتگو"
+        ReminderType.SMS, ReminderType.EMAIL -> "مخاطب، موضوع پیام و نکات پیگیری"
+        ReminderType.DOCUMENT -> "نام مدرک، مرجع، مدارک موردنیاز و نشانی"
+        ReminderType.VEHICLE -> "خودرو، کیلومتر، تعمیرگاه و سرویس موردنیاز"
+        ReminderType.CLASS, ReminderType.EXAM, ReminderType.STUDY ->
+            "نام درس یا دوره، محل/پیوند و وسایل موردنیاز"
+        ReminderType.DEADLINE -> "شرح خروجی، مسئول، محل تحویل و چک‌لیست"
+        ReminderType.TRAVEL -> "مقصد، وسیله، شماره رزرو و اطلاعات حرکت"
+        ReminderType.DELIVERY -> "فروشگاه، کد رهگیری و اطلاعات تحویل"
+        ReminderType.FOLLOW_UP, ReminderType.RESULT, ReminderType.WEBSITE ->
+            "شماره پرونده/درخواست، نشانی سامانه و گام بعدی"
+        ReminderType.BIRTHDAY -> "نام شخص، مناسبت و ایده هدیه"
+        ReminderType.SUBSCRIPTION -> "نام سرویس، شناسه اشتراک و روش تمدید"
+        ReminderType.HOME_MAINTENANCE -> "نشانی، تعمیرکار و شرح کار"
+        ReminderType.GENERAL -> "توضیحات، نشانی یا جزئیات"
+    }
+
+val ReminderType.detailsGuidance: String
+    get() = when (this) {
+        ReminderType.DOCTOR, ReminderType.SPECIALIST ->
+            "برای مراجعه کامل‌تر، نام پزشک و تخصص، نشانی و تلفن مرکز و مدارک یا نتایج قبلی را یادداشت کن."
+        ReminderType.DENTIST, ReminderType.LAB, ReminderType.IMAGING, ReminderType.VACCINATION ->
+            "نام مرکز، نشانی، شماره تماس و هر دستور آمادگی اعلام‌شده از سوی مرکز را ثبت کن."
+        ReminderType.ONLINE_MEETING ->
+            "پیوند ورود و رمز جلسه را فقط در صورت نیاز و با توجه به حریم خصوصی ثبت کن؛ دستورجلسه را هم بنویس."
+        ReminderType.WORK_MEETING, ReminderType.PERSONAL_MEETING, ReminderType.INTERVIEW ->
+            "محل یا لینک، نام افراد و موضوع‌های مهم گفتگو را ثبت کن."
+        ReminderType.PAYMENT, ReminderType.INSTALLMENT, ReminderType.RENT,
+        ReminderType.INSURANCE, ReminderType.TAX ->
+            "مبلغ را در فیلد مبلغ وارد کن؛ شناسه، گیرنده و روش پرداخت را می‌توانی اینجا بنویسی."
+        ReminderType.PERIOD ->
+            "تاریخ دوره بعد را دستی تعیین کن؛ همراه‌یار چرخه را پیش‌بینی نمی‌کند و متن اعلان عمومی می‌ماند."
+        ReminderType.CUSTOM_NOTE ->
+            "هر متن، نشانی یا کاری را بنویس و زمان دلخواه هشدار را تعیین کن."
+        else -> ""
+    }
+
+val ReminderType.amountFieldLabel: String
+    get() = when (this) {
+        ReminderType.INSTALLMENT -> "مبلغ قسط به تومان (اختیاری)"
+        ReminderType.RENT -> "مبلغ اجاره یا شارژ به تومان (اختیاری)"
+        ReminderType.PAYMENT -> "مبلغ پرداخت به تومان (اختیاری)"
+        ReminderType.INSURANCE -> "مبلغ حق بیمه به تومان (اختیاری)"
+        ReminderType.TAX -> "مبلغ مالیات یا عوارض به تومان (اختیاری)"
+        else -> "مبلغ به تومان (اختیاری)"
+    }

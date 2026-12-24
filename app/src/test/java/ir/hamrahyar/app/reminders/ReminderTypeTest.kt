@@ -47,4 +47,23 @@ class ReminderTypeTest {
         assertEquals(ReminderType.GENERAL, ReminderType.fromKey(null))
         assertEquals(ReminderType.GENERAL, ReminderType.fromKey("unknown-legacy-key"))
     }
+
+    @Test
+    fun contextualFormPromptsCoverMedicalMeetingAndPaymentTypes() {
+        val contextualTypes = listOf(
+            ReminderType.DOCTOR, ReminderType.SPECIALIST, ReminderType.DENTIST,
+            ReminderType.LAB, ReminderType.IMAGING, ReminderType.VACCINATION,
+            ReminderType.ONLINE_MEETING, ReminderType.WORK_MEETING,
+            ReminderType.INSTALLMENT, ReminderType.RENT, ReminderType.TAX
+        )
+        contextualTypes.forEach { type ->
+            assertTrue(type.detailsFieldLabel.isNotBlank())
+        }
+        assertTrue(ReminderType.DOCTOR.detailsFieldLabel.contains("پزشک"))
+        assertTrue(ReminderType.ONLINE_MEETING.detailsFieldLabel.contains("پیوند"))
+        assertTrue(ReminderType.INSTALLMENT.amountFieldLabel.contains("قسط"))
+        assertTrue(ReminderType.RENT.amountFieldLabel.contains("اجاره"))
+        assertTrue(ReminderType.PERIOD.detailsGuidance.contains("پیش‌بینی"))
+    }
+
 }
