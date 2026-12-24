@@ -56,4 +56,20 @@ class MarketAlertPlannerTest {
     fun advanceWindowCannotExceedThreeHours() {
         MarketAlertPreferences(preOpenMinutes = 181)
     }
+
+    @Test
+    fun supportedAdvanceIntervalsProduceTheRequestedLeadTime() {
+        val date = LocalDate.of(2027, 3, 15)
+        listOf(5, 10, 15, 30, 60).forEach { minutes ->
+            val events = MarketAlertPlanner.eventsFor(
+                MarketId.NYSE, date,
+                MarketAlertPreferences(preOpenMinutes = minutes, preCloseMinutes = minutes)
+            )
+            assertEquals(2, events.size)
+            events.forEach { event ->
+                val leadSeconds = java.time.Duration.between(event.triggerAt, event.sessionAt).seconds
+                assertEquals(minutes * 60L, leadSeconds)
+            }
+        }
+    }
 }
