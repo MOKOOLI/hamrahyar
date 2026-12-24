@@ -244,6 +244,62 @@ class BackupArchiveCodecTest {
         assertTrue(result.isFailure)
     }
 
+
+    @Test
+    fun roundTripPreservesPrivateReminderAudioAndMetadata() = withTempDirectory { root ->
+        val database = File(root, "source.db").apply { writeText("sqlite-room-fixture") }
+        val attachments = File(root, "attachments").apply { mkdirs() }
+        val audioDirectory = File(root, "reminder-audio").apply { mkdirs() }
+        val name = UUID.randomUUID().toString() + ".mp3"
+        val audioBytes = byteArrayOf(0x49, 0x44, 0x33, 1, 2, 3, 4)
+        File(audioDirectory, name).writeBytes(audioBytes)
+        val record = BackupArchiveCodec.AudioRecord(
+            storedFileName = name,
+            mimeType = "audio/mpeg",
+            sizeBytes = audioBytes.size.toLong(),
+            sha256 = audioBytes.sha256()
+        )
+        val archive = File(root, "audio-backup.hybackup")
+        BackupArchiveCodec.write(
+            databaseFile = database,
+            attachmentDirectory = attachments,
+            attachments = emptyList(),
+            destination = archive,
+            audioDirectory = audioDirectory,
+            audios = listOf(record)
+        )
+
+        val extracted = BackupArchiveCodec.extract(archive, File(root, "restore"))
+
+        assertEquals(2, extracted.formatVersion)
+        assertEquals(listOf(record), extracted.audios)
+        assertTrue(audioBytes.contentEquals(File(extracted.audioDirectory, name).readBytes()))
+    }
+
+    @Test
+    fun extractsLegacyVersionOneArchiveWithoutAudioManifest() = withTempDirectory { root ->
+        val databaseBytes = "legacy-database".toByteArray()
+        val manifest = ByteArrayOutputStream().use { output ->
+            Properties().apply {
+                setProperty("formatVersion", "1")
+                setProperty("database.sha256", databaseBytes.sha256())
+                setProperty("attachment.count", "0")
+            }.store(output, null)
+            output.toByteArray()
+        }
+        val archive = File(root, "legacy-v1.hybackup")
+        ZipOutputStream(FileOutputStream(archive)).use { zip ->
+            zip.putNextEntry(ZipEntry("manifest.properties")); zip.write(manifest); zip.closeEntry()
+            zip.putNextEntry(ZipEntry("database.sqlite")); zip.write(databaseBytes); zip.closeEntry()
+        }
+
+        val extracted = BackupArchiveCodec.extract(archive, File(root, "restore"))
+
+        assertEquals(1, extracted.formatVersion)
+        assertTrue(extracted.audios.isEmpty())
+        assertTrue(databaseBytes.contentEquals(extracted.databaseFile.readBytes()))
+    }
+
     private fun manifest(
         database: ByteArray,
         name: String,
