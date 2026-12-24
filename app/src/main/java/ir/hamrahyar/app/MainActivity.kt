@@ -1509,6 +1509,7 @@ private fun LifeHubScreen(
                         ReminderType.all.forEach { option ->
                             DropdownMenuItem(text = { Text(option.label) }, onClick = {
                                 reminderType = option
+                                if (option == ReminderType.PERIOD) repeatIntervalDays = null
                                 reminderTypeMenuExpanded = false
                             })
                         }
