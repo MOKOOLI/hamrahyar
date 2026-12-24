@@ -51,9 +51,10 @@ fi
 echo "Starting Android instrumentation tests."
 if gradle :app:connectedDebugAndroidTest --no-daemon; then
   exit 0
+else
+  test_exit_code=$?
 fi
 
-test_exit_code=$?
 echo "Instrumentation command failed with exit code $test_exit_code."
 capture_emulator_diagnostics
 
