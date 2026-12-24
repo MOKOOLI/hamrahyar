@@ -369,8 +369,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     LifeHubScreen(
                         database,
                         Modifier.weight(1f),
-                        onScheduleReminder = { id, title, due, message, interval, sound, vibration, customUri ->
-                            scheduleReminder(id, title, due, message, interval, sound, vibration, customUri)
+                        onScheduleReminder = { id, title, due, message, interval, sound, vibration, customUri, customFileName ->
+                            scheduleReminder(id, title, due, message, interval, sound, vibration, customUri, customFileName)
                         }
                     )
                 } else if (selectedTab == 4) {
