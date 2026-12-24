@@ -76,11 +76,13 @@ object MarketAlertPlanner {
         deviceZone: ZoneId = ZoneId.systemDefault()
     ): List<MarketAlertEvent> {
         require(days in 1..31)
-        val firstDate = from.atZone(deviceZone).toLocalDate()
         val until = from.plusSeconds(days * 24L * 60L * 60L)
         return preferencesByMarket.flatMap { (market, preferences) ->
+            // Each exchange has its own local calendar date; the device date can differ
+            // by a full day and must not cause a market's current session to be skipped.
+            val firstMarketDate = from.atZone(market.zoneId).toLocalDate()
             (0 until days).flatMap { offset ->
-                val date = firstDate.plusDays(offset.toLong())
+                val date = firstMarketDate.plusDays(offset.toLong())
                 eventsFor(market, date, preferences, holidaysByMarket[market].orEmpty())
             }
         }.filter { it.triggerAt.isAfter(from) && !it.triggerAt.isAfter(until) }

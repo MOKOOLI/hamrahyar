@@ -72,4 +72,37 @@ class MarketAlertPlannerTest {
             }
         }
     }
+
+    @Test
+    fun upcomingUsesEachExchangesLocalDateInsteadOfDeviceDate() {
+        val from = java.time.Instant.parse("2027-03-15T17:00:00Z")
+        val events = MarketAlertPlanner.upcoming(
+            from = from,
+            days = 1,
+            preferencesByMarket = mapOf(
+                MarketId.NYSE to MarketAlertPreferences(
+                    preOpenMinutes = null, preCloseMinutes = 10
+                )
+            ),
+            deviceZone = ZoneId.of("Asia/Tokyo")
+        )
+        assertEquals(1, events.size)
+        assertEquals(
+            "15:50",
+            events.single().triggerAt.atZone(ZoneId.of("America/New_York")).toLocalTime().toString()
+        )
+    }
+
+    @Test
+    fun upcomingSuppressesManuallyEnteredMarketHoliday() {
+        val holiday = LocalDate.of(2027, 3, 15)
+        val events = MarketAlertPlanner.upcoming(
+            from = java.time.Instant.parse("2027-03-15T00:00:00Z"),
+            days = 1,
+            preferencesByMarket = mapOf(MarketId.NYSE to MarketAlertPreferences()),
+            holidaysByMarket = mapOf(MarketId.NYSE to setOf(holiday)),
+            deviceZone = ZoneId.of("America/New_York")
+        )
+        assertTrue(events.isEmpty())
+    }
 }
