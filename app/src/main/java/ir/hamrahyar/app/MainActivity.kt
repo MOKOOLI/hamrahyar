@@ -61,6 +61,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +80,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import ir.hamrahyar.app.calendar.PersianDateFormatter
 import ir.hamrahyar.app.data.DatabaseBackup
@@ -282,7 +286,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     var pendingReminder by remember { mutableStateOf<PendingReminder?>(null) }
     var reminderPermissionDenied by remember { mutableStateOf(false) }
     var selectedTab by remember { mutableStateOf(0) }
-    val homeQuote = remember {
+    fun chooseHomeQuote(): InspirationalQuote {
         val quotePrefs = context.getSharedPreferences("hamrahyar_home_content", Context.MODE_PRIVATE)
         val lastIndex = quotePrefs.getInt("last_quote_index", -1)
         val nextIndex = nextInspirationalQuoteIndex(
@@ -291,9 +295,21 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
             randomIndex = kotlin.random.Random.nextInt(inspirationalQuotes.size)
         )
         quotePrefs.edit().putInt("last_quote_index", nextIndex).apply()
-        inspirationalQuotes[nextIndex]
+        return inspirationalQuotes[nextIndex]
     }
-    val currentSeason = remember { currentPersianSeason(System.currentTimeMillis()) }
+    var homeQuote by remember { mutableStateOf(chooseHomeQuote()) }
+    var currentSeason by remember { mutableStateOf(currentPersianSeason(System.currentTimeMillis())) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) {
+                homeQuote = chooseHomeQuote()
+                currentSeason = currentPersianSeason(System.currentTimeMillis())
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val taskAudioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
