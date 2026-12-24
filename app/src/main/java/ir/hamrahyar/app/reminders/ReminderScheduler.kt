@@ -20,7 +20,8 @@ object ReminderScheduler {
         message: String = "زمان انجام این کار رسیده است.",
         soundPreset: String = ReminderAudioSettings.SOUND_NOTIFICATION,
         vibrationPattern: String = ReminderAudioSettings.VIBRATION_DEFAULT,
-        customSoundUri: String? = null
+        customSoundUri: String? = null,
+        customSoundFileName: String? = null
     ) {
         val delay = (dueAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
         val data = Data.Builder()
@@ -31,6 +32,7 @@ object ReminderScheduler {
             .putString(ReminderWorker.KEY_SOUND_PRESET, ReminderAudioSettings.normalizeSound(soundPreset))
             .putString(ReminderWorker.KEY_VIBRATION_PATTERN, ReminderAudioSettings.normalizeVibration(vibrationPattern))
             .putString(ReminderWorker.KEY_CUSTOM_SOUND_URI, customSoundUri)
+            .putString(ReminderWorker.KEY_CUSTOM_SOUND_FILE_NAME, customSoundFileName)
             .build()
 
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
@@ -55,7 +57,8 @@ object ReminderScheduler {
         message: String = "یادآوری دوره‌ای همراه‌یار",
         soundPreset: String = ReminderAudioSettings.SOUND_NOTIFICATION,
         vibrationPattern: String = ReminderAudioSettings.VIBRATION_DEFAULT,
-        customSoundUri: String? = null
+        customSoundUri: String? = null,
+        customSoundFileName: String? = null
     ) {
         val rule = PersianRepeatRule.fromIntervalDays(intervalDays)
         val (anchorDay, anchorMonth) = PersianRecurrence.persianDateParts(firstDueAtMillis)
@@ -71,7 +74,7 @@ object ReminderScheduler {
         // A separate asynchronous tag cancellation can race with the new enqueue.
         enqueueRecurringOccurrence(
             context, reminderId, title, nextDue, rule, message, anchorDay, anchorMonth,
-            soundPreset, vibrationPattern, customSoundUri, ExistingWorkPolicy.REPLACE
+            soundPreset, vibrationPattern, customSoundUri, customSoundFileName, ExistingWorkPolicy.REPLACE
         )
     }
 
@@ -86,7 +89,8 @@ object ReminderScheduler {
         anchorMonth: Int,
         soundPreset: String = ReminderAudioSettings.SOUND_NOTIFICATION,
         vibrationPattern: String = ReminderAudioSettings.VIBRATION_DEFAULT,
-        customSoundUri: String? = null
+        customSoundUri: String? = null,
+        customSoundFileName: String? = null
     ) {
         val nextDue = PersianRecurrence.nextOccurrenceAfter(
             currentDueAtMillis, rule, System.currentTimeMillis(),
@@ -94,7 +98,7 @@ object ReminderScheduler {
         )
         enqueueRecurringOccurrence(
             context, reminderId, title, nextDue, rule, message, anchorDay, anchorMonth,
-            soundPreset, vibrationPattern, customSoundUri, ExistingWorkPolicy.APPEND_OR_REPLACE
+            soundPreset, vibrationPattern, customSoundUri, customSoundFileName, ExistingWorkPolicy.APPEND_OR_REPLACE
         )
     }
 
@@ -110,6 +114,7 @@ object ReminderScheduler {
         soundPreset: String,
         vibrationPattern: String,
         customSoundUri: String?,
+        customSoundFileName: String?,
         existingWorkPolicy: ExistingWorkPolicy
     ) {
         val delay = (dueAtMillis - System.currentTimeMillis()).coerceAtLeast(0L)
@@ -126,6 +131,7 @@ object ReminderScheduler {
             .putString(ReminderWorker.KEY_SOUND_PRESET, ReminderAudioSettings.normalizeSound(soundPreset))
             .putString(ReminderWorker.KEY_VIBRATION_PATTERN, ReminderAudioSettings.normalizeVibration(vibrationPattern))
             .putString(ReminderWorker.KEY_CUSTOM_SOUND_URI, customSoundUri)
+            .putString(ReminderWorker.KEY_CUSTOM_SOUND_FILE_NAME, customSoundFileName)
             .build()
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInputData(data)
