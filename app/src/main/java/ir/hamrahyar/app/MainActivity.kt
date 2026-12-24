@@ -1215,7 +1215,7 @@ private fun LifeHubScreen(
     onScheduleReminder: (Long, String, Long, String, Int?, String, String, String?, String?) -> Unit
 ) {    val modules = listOf(
         "اسناد و مدارک", "خانه و خانواده", "خودرو", "سلامت و یادآوری",
-        "سلامت بانوان", "اقساط و پرداخت‌های دوره‌ای", "یادداشت‌های دلخواه",
+        "سلامت بانوان", "اقساط و پرداخت‌های دوره‌ای", "یادداشت‌های دلخواه", "بازارهای جهانی",
         "کار و تحصیل", "سفر و برنامه‌ریزی"
     )
     var selectedModule by remember { mutableStateOf(modules.first()) }
@@ -1313,12 +1313,15 @@ private fun LifeHubScreen(
                     onClick = { selectedModule = module; repeatIntervalDays = null }, label = { Text(module) })
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(selectedModule, style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            Button(onClick = { showForm = true }) { Text("افزودن") }
-        }
-        if (entries.isEmpty()) {
+        if (selectedModule == "بازارهای جهانی") {
+            ir.hamrahyar.app.markets.MarketHubScreen(Modifier.weight(1f))
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(selectedModule, style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Button(onClick = { showForm = true }) { Text("افزودن") }
+            }
+            if (entries.isEmpty()) {
             Card(shape = RoundedCornerShape(16.dp)) {
                 Text("هنوز موردی ثبت نشده است. با افزودن، اولین مورد را وارد کن.", modifier = Modifier.padding(16.dp))
             }
@@ -1366,6 +1369,7 @@ private fun LifeHubScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
