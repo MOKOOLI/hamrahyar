@@ -2,6 +2,7 @@ package ir.hamrahyar.app.markets
 
 import android.content.Context
 import java.time.Instant
+import java.time.LocalDate
 import java.security.MessageDigest
 import ir.hamrahyar.app.reminders.ReminderAudioSettings
 import ir.hamrahyar.app.reminders.ReminderScheduler
@@ -13,6 +14,7 @@ import java.util.concurrent.TimeUnit
 object MarketAlertSettingsStore {
     private const val FILE = "market_alert_preferences"
     private const val SCHEDULED_IDS = "scheduled_reminder_ids"
+    private fun holidayKey(market: MarketId) = "${market.name.lowercase()}.holiday_dates"
 
     fun loadAll(context: Context): Map<MarketId, MarketAlertPreferences> {
         val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -25,6 +27,31 @@ object MarketAlertSettingsStore {
                 notifySessionClose = prefs.getBoolean("$prefix.close", false)
             )
         }
+    }
+
+    fun loadHolidays(context: Context): Map<MarketId, Set<LocalDate>> {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return MarketId.entries.associateWith { market ->
+            prefs.getStringSet(holidayKey(market), emptySet()).orEmpty()
+                .mapNotNull { raw -> runCatching { LocalDate.parse(raw) }.getOrNull() }
+                .toSet()
+        }
+    }
+
+    fun addHoliday(context: Context, market: MarketId, date: LocalDate) {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val dates = prefs.getStringSet(holidayKey(market), emptySet()).orEmpty().toMutableSet()
+        dates.add(date.toString())
+        prefs.edit().putStringSet(holidayKey(market), dates).apply()
+        reschedule(context)
+    }
+
+    fun removeHoliday(context: Context, market: MarketId, date: LocalDate) {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val dates = prefs.getStringSet(holidayKey(market), emptySet()).orEmpty().toMutableSet()
+        dates.remove(date.toString())
+        prefs.edit().putStringSet(holidayKey(market), dates).apply()
+        reschedule(context)
     }
 
     fun save(context: Context, market: MarketId, value: MarketAlertPreferences) {
@@ -49,7 +76,7 @@ object MarketAlertSettingsStore {
         val previousIds = storage.getStringSet(SCHEDULED_IDS, emptySet()).orEmpty()
             .mapNotNull { it.toLongOrNull() }.toSet()
         val preferences = loadAll(context)
-        val events = MarketAlertPlanner.upcoming(now, days, preferences)
+        val events = MarketAlertPlanner.upcoming(now, days, preferences, loadHolidays(context))
         val ids = events.map { stableReminderId(it.stableKey) }.toSet()
         // Cancel only obsolete work. Current IDs are replaced atomically by schedule()
         // using ExistingWorkPolicy.REPLACE; cancelling them first can race with enqueue. 

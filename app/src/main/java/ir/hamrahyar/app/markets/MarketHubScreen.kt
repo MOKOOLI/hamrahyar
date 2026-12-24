@@ -10,6 +10,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +46,9 @@ fun MarketHubScreen(modifier: Modifier = Modifier) {
     )
     var preferences by remember(context) {
         mutableStateOf(MarketAlertSettingsStore.loadAll(context))
+    }
+    var holidays by remember(context) {
+        mutableStateOf(MarketAlertSettingsStore.loadHolidays(context))
     }
 
     fun update(market: MarketId, updated: MarketAlertPreferences) {
@@ -114,6 +119,18 @@ fun MarketHubScreen(modifier: Modifier = Modifier) {
                         AlertToggle("پایان هر جلسه", alert.notifySessionClose) {
                             update(market, alert.copy(notifySessionClose = it))
                         }
+                        HolidayEditor(
+                            market = market,
+                            dates = holidays[market].orEmpty(),
+                            onAdd = { date ->
+                                MarketAlertSettingsStore.addHoliday(context, market, date)
+                                holidays = MarketAlertSettingsStore.loadHolidays(context)
+                            },
+                            onRemove = { date ->
+                                MarketAlertSettingsStore.removeHoliday(context, market, date)
+                                holidays = MarketAlertSettingsStore.loadHolidays(context)
+                            }
+                        )
                     }
                 }
             }
@@ -164,5 +181,53 @@ private fun AlertToggle(label: String, checked: Boolean, onCheckedChange: (Boole
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall)
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun HolidayEditor(
+    market: MarketId,
+    dates: Set<LocalDate>,
+    onAdd: (LocalDate) -> Unit,
+    onRemove: (LocalDate) -> Unit
+) {
+    var draft by remember(market) { mutableStateOf("") }
+    val parsedDate = remember(draft) {
+        runCatching { LocalDate.parse(draft.trim()) }.getOrNull()
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("تعطیلی استثنایی این بورس", fontWeight = FontWeight.Medium)
+        Text(
+            "تاریخ را میلادی و با قالب YYYY-MM-DD وارد کن. این تاریخ فقط برای همین بورس اعمال می‌شود.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.secondary
+        )
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text("مثلاً 2027-01-01") },
+            isError = draft.isNotBlank() && parsedDate == null
+        )
+        Button(
+            onClick = {
+                parsedDate?.let(onAdd)
+                draft = ""
+            },
+            enabled = parsedDate != null && parsedDate !in dates
+        ) {
+            Text("ثبت تعطیلی")
+        }
+        dates.sorted().forEach { date ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(date.toString(), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { onRemove(date) }) { Text("حذف") }
+            }
+        }
     }
 }
