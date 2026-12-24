@@ -107,6 +107,25 @@ object ReminderAudioStore {
         resolve(context, name).delete()
     }
 
+    /** Removes only app-generated audio files that are no longer referenced by saved records. */
+    fun removeOrphanedPrivateFiles(context: Context, referencedNames: Set<String>): Int = withStorageLock {
+        val root = audioDirectory(context).canonicalFile
+        root.listFiles().orEmpty().count { file ->
+            val name = file.name
+            val managed = isSafeStoredFileName(name) || isSafeTemporaryStoredFileName(name)
+            if (!managed || !file.isFile || file.canonicalFile.parentFile != root) {
+                false
+            } else if (isSafeTemporaryStoredFileName(name) || name !in referencedNames) {
+                file.delete()
+            } else {
+                false
+            }
+        }
+    }
+
+    internal fun isSafeTemporaryStoredFileName(name: String): Boolean =
+        name.matches(Regex("\\\\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\\\.(mp3|m4a|aac|wav|ogg|opus|flac)\\\\.tmp"))
+
     internal fun isSafeStoredFileName(name: String): Boolean =
         name.matches(Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(mp3|m4a|aac|wav|ogg|opus|flac)"))
 
