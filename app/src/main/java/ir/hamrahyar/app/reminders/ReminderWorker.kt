@@ -26,7 +26,8 @@ class ReminderWorker(
         val soundPreset = ReminderAudioSettings.normalizeSound(inputData.getString(KEY_SOUND_PRESET))
         val vibrationPattern = ReminderAudioSettings.normalizeVibration(inputData.getString(KEY_VIBRATION_PATTERN))
         val customSoundUri = inputData.getString(KEY_CUSTOM_SOUND_URI)
-        val effectiveSoundPreset = if (soundPreset == ReminderAudioSettings.SOUND_CUSTOM && customSoundUri == null) ReminderAudioSettings.SOUND_NOTIFICATION else soundPreset
+        val customSoundFileName = inputData.getString(KEY_CUSTOM_SOUND_FILE_NAME)
+        val effectiveSoundPreset = if (soundPreset == ReminderAudioSettings.SOUND_CUSTOM && customSoundUri == null && customSoundFileName == null) ReminderAudioSettings.SOUND_NOTIFICATION else soundPreset
         val repeatRule = PersianRepeatRule.fromKey(inputData.getString(ReminderScheduler.KEY_REPEAT_RULE))
         val reminderId = inputData.getLong(ReminderScheduler.KEY_REMINDER_ID, -1L)
         val currentDue = inputData.getLong(ReminderScheduler.KEY_NEXT_DUE_AT, -1L)
@@ -37,12 +38,12 @@ class ReminderWorker(
         ) {
             ReminderScheduler.scheduleNextRecurring(
                 applicationContext, reminderId, title, currentDue, repeatRule, message,
-                anchorDay, anchorMonth, soundPreset, vibrationPattern, customSoundUri
+                anchorDay, anchorMonth, soundPreset, vibrationPattern, customSoundUri, customSoundFileName
             )
         }
 
-        val channelId = ReminderAudioSettings.channelId(effectiveSoundPreset, vibrationPattern, customSoundUri)
-        createChannel(channelId, effectiveSoundPreset, vibrationPattern, customSoundUri)
+        val channelId = ReminderAudioSettings.channelId(effectiveSoundPreset, vibrationPattern, customSoundUri, customSoundFileName)
+        createChannel(channelId, effectiveSoundPreset, vibrationPattern, customSoundUri, customSoundFileName)
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return Result.success()
@@ -101,7 +102,7 @@ class ReminderWorker(
         }
     }
 
-    private fun createChannel(channelId: String, soundPreset: String, vibrationPattern: String, customSoundUri: String?) {
+    private fun createChannel(channelId: String, soundPreset: String, vibrationPattern: String, customSoundUri: String?, customSoundFileName: String?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 channelId,
@@ -110,7 +111,7 @@ class ReminderWorker(
             ).apply {
                 description = "تنظیم صدای اختصاصی یادآورهای همراه‌یار"
                 setSound(
-                    ReminderAudioSettings.resolvedSoundUri(applicationContext, soundPreset, customSoundUri),
+                    ReminderAudioSettings.resolvedSoundUri(applicationContext, soundPreset, customSoundUri, customSoundFileName),
                     android.media.AudioAttributes.Builder()
                         .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
                         .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -129,6 +130,7 @@ class ReminderWorker(
         const val KEY_SOUND_PRESET = "sound_preset"
         const val KEY_VIBRATION_PATTERN = "vibration_pattern"
         const val KEY_CUSTOM_SOUND_URI = "custom_sound_uri"
+        const val KEY_CUSTOM_SOUND_FILE_NAME = "custom_sound_file_name"
         const val KEY_TITLE = "title"
         const val KEY_MESSAGE = "message"
         const val KEY_NOTIFICATION_ID = "notification_id"
