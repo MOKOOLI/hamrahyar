@@ -73,6 +73,17 @@ class ReminderWidget : AppWidgetProvider() {
                     setOnClickPendingIntent(R.id.widget_root, open)
                 }
                 manager.updateAppWidget(ids, views)
+            } catch (error: Exception) {
+                android.util.Log.w(TAG, "Could not refresh reminder widget", error)
+                val fallback = RemoteViews(appContext.packageName, R.layout.widget_reminders).apply {
+                    setTextViewText(R.id.widget_list, "نمایش یادآورها موقتاً در دسترس نیست")
+                    val open = PendingIntent.getActivity(
+                        appContext, 0, Intent(appContext, MainActivity::class.java),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    setOnClickPendingIntent(R.id.widget_root, open)
+                }
+                manager.updateAppWidget(ids, fallback)
             } finally {
                 pendingResult.finish()
             }
@@ -82,6 +93,8 @@ class ReminderWidget : AppWidgetProvider() {
     private data class UpcomingReminder(val dueAtMillis: Long, val title: String)
 
     companion object {
+        private const val TAG = "ReminderWidget"
+
         fun refresh(context: Context) {
             val ids = AppWidgetManager.getInstance(context)
                 .getAppWidgetIds(ComponentName(context, ReminderWidget::class.java))
