@@ -295,3 +295,22 @@
 - [ ] Release امضاشده، آزمون گوشی واقعی، URL عمومی سیاست حریم خصوصی و تکمیل اظهارنامه‌های فروشگاه همچنان باقی‌اند.
 
 اجرای مرجع: https://github.com/MOKOOLI/hamrahyar/actions/runs/51749429097
+
+
+## نتیجه قطعی CI شماره 1076 — ۲۵ دسامبر ۲۰۲۶
+
+این یادداشت، وضعیت قدیمی pending بودن Run 1076 را اصلاح می‌کند:
+
+- [x] GitHub Actions #1076 با شناسه `51749429097` روی commit `8dba39ac09acad6794d4141298f89c918ea98f6f` با نتیجه کلی success پایان یافت؛ هر دو Job موفق‌اند.
+- [x] Job ساخت/آزمون: Unit tests، lint، assembleDebug، بررسی گراف taskهای Play/Bazaar و ذخیره APK Debug موفق شدند.
+- [x] Job Emulator API 34: هر ۷۵ تست instrumentation تکمیل شد؛ صفر failure و صفر skipped؛ `BUILD SUCCESSFUL`.
+- [x] تست‌های جدید Migration در این اجرای instrumentation کامپایل شدند؛ خطای visibility مربوط به اجرای قدیمی #1072 رفع شده است.
+- [x] Artifact تشخیصی با شناسه `17837063724` و SHA-256 برابر `b61f05eef67d68089cdd0679063307e75d37d90435519b6bc267a2b178e22061` ذخیره شد: [دانلود گزارش](https://github.com/MOKOOLI/hamrahyar/actions/runs/51749429097/artifacts/17837063724). انقضا: ۱ ژانویه ۲۰۲۷.
+- [x] APK Debug با شناسه `17835750806` و SHA-256 برابر `516a713ee98a228de663a25cbe06b269bf032a18783feb9345b05e4a50dc6109` ذخیره شد. انقضا: ۸ ژانویه ۲۰۲۷؛ فقط آزمایشی است.
+- [ ] آزمون گوشی واقعی، SAF/provider، exact alarm/reboot/timezone و ارتقای داده‌ها.
+- [ ] Release signing، تطبیق گواهی Play/Bazaar، انتشار URL سیاست حریم خصوصی و تکمیل اظهارنامه‌های فروشگاه.
+- [ ] هماهنگ‌سازی شاخه توسعه و PR #5 و ادغام به main؛ PR #5 در زمان این بررسی همچنان Draft و ادغام‌نشده است.
+
+HEAD جاری شاخه توسعه `7ca1af23604db59f50a283e19bb9c1780dc7c845` است؛ CI روی ancestor آن اجرا شده و مقایسه GitHub نشان می‌دهد ۹ commit جلوتر و صفر commit عقب‌تر است؛ commitهای بعدی مستنداتی‌اند. نتیجه کامل: https://github.com/MOKOOLI/hamrahyar/actions/runs/51749429097
+
+**وضعیت انتشار:** CI سبز است، اما همراه‌یار هنوز برای انتشار عمومی تأیید نشده است؛ موارد باز بالا باید با شواهد بسته شوند.
