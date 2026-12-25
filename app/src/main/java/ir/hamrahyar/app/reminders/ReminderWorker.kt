@@ -41,6 +41,8 @@ class ReminderWorker(
                 anchorDay, anchorMonth, soundPreset, vibrationPattern, customSoundUri, customSoundFileName
             )
         }
+        // Remove the fired occurrence from the home-screen widget and show the next one.
+        ir.hamrahyar.app.widget.ReminderWidget.refresh(applicationContext)
 
         val channelId = ReminderAudioSettings.channelId(effectiveSoundPreset, vibrationPattern, customSoundUri, customSoundFileName)
         createChannel(channelId, effectiveSoundPreset, vibrationPattern, customSoundUri, customSoundFileName)
