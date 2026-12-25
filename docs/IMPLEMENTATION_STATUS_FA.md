@@ -165,3 +165,14 @@
 - در بررسی GitHub ساعت 07:06 UTC، Job شبیه‌ساز همچنان در حال اجرا و گام‌های diagnostics و artifact هنوز pending بودند. دریافت job logs از API با `BlobNotFound` پاسخ داد؛ این خطای دسترسی به blob گزارش است و نباید به‌عنوان شکست آزمون تعبیر شود.
 - سقف زمانی job شبیه‌ساز در workflow برابر ۴۵ دقیقه است. تا ثبت conclusion نهایی، Instrumentation، مهاجرت دیتابیس و بازیابی یکپارچه تأییدشده محسوب نمی‌شوند.
 - APK Debug فقط برای آزمایش است؛ نصب روی گوشی واقعی، Release signing، آزمون ارتقا/حفظ داده و آماده‌سازی فروشگاه‌ها همچنان باقی است.
+
+
+## نتیجه نهایی CI شماره 1071 — ۲۵ دسامبر ۲۰۲۶، ساعت 07:16 UTC
+
+- اجرای GitHub Actions شماره 1071 با نتیجه کلی `success` پایان یافت؛ هر دو Job موفق‌اند.
+- Job ساخت/Unit/Lint موفق است: آزمون‌های واحد، lint، assembleDebug و dry-run مسیرهای assembleRelease، bundlePlay و bundleBazaar.
+- Job شبیه‌ساز با نتیجه `success` پایان یافت. طبق لاگ نهایی، هر ۶۷ تست instrumentation روی Emulator با API 34 تکمیل شدند؛ ۰ شکست و ۰ تست ردشده. Gradle نتیجه `BUILD SUCCESSFUL` ثبت کرد.
+- پیام عدم شروع Emulator console در لاگ دیده شد، اما سرویس‌های Emulator و package/activity آماده شدند و همه تست‌ها اجرا و تکمیل شدند؛ این هشدار مانع آزمون نبود.
+- Artifact تشخیصی `hamrahyar-instrumentation-diagnostics` با شناسه `17832699168` بارگذاری شده و تا ۱ ژانویه ۲۰۲۷ معتبر است. APK آزمایشی Debug با شناسه `17831001348` تا ۸ ژانویه ۲۰۲۷ نگهداری می‌شود.
+- این نتیجه، آزمون‌های موجود در این workflow را تأیید می‌کند؛ به‌تنهایی پوشش کامل همه مسیرهای Backup/Restore، ارتقای دیتابیس از نسخه‌های قدیمی، نصب روی دستگاه واقعی، رفتار OEMها، یا آمادگی انتشار را ثابت نمی‌کند.
+- Buildهای Release/Play/Bazaar در این workflow فقط dry-run شده‌اند؛ APK/AAB نهایی امضاشده تولید و تأیید نشده است.
