@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -440,15 +441,10 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 },
                         icon = { Icon(Icons.Default.Event, contentDescription = null) },
                         label = { Text("زندگی") }, colors = navigationColors)
-                    NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 },
-                        icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
-                        label = { Text("ارتباطات") }, colors = navigationColors)
-                    NavigationBarItem(selected = selectedTab == 5, onClick = { selectedTab = 5 },
-                        icon = { Icon(Icons.Default.Description, contentDescription = null) },
-                        label = { Text("اسناد") }, colors = navigationColors)
-                    NavigationBarItem(selected = selectedTab == 6, onClick = { selectedTab = 6 },
-                        icon = { Icon(Icons.Default.Info, contentDescription = null) },
-                        label = { Text("درباره ما") }, colors = navigationColors)
+                    NavigationBarItem(selected = selectedTab == 4 || selectedTab == 5 || selectedTab == 6 || selectedTab == 7,
+                        onClick = { selectedTab = 4 },
+                        icon = { Icon(Icons.Default.MoreVert, contentDescription = null) },
+                        label = { Text("بیشتر") }, colors = navigationColors)
                 }
             },
             floatingActionButton = {
@@ -551,6 +547,13 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         }
                     )
                 } else if (selectedTab == 4) {
+                    MoreHubScreen(
+                        modifier = Modifier.weight(1f),
+                        onCommunications = { selectedTab = 7 },
+                        onDocuments = { selectedTab = 5 },
+                        onAbout = { selectedTab = 6 }
+                    )
+                } else if (selectedTab == 7) {
                     ScheduledCommunicationsScreen(database, Modifier.weight(1f))
                 } else if (selectedTab == 5) {
                     DocumentHubScreen(database, Modifier.weight(1f))
@@ -1936,6 +1939,84 @@ private fun mergeDateAndTime(selectedDateMillis: Long, previousMillis: Long?): L
 
 private fun formatPersianTime(millis: Long): String =
     java.text.SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(millis)).toPersianDigits()
+
+@Composable
+private fun MoreHubScreen(
+    modifier: Modifier = Modifier,
+    onCommunications: () -> Unit,
+    onDocuments: () -> Unit,
+    onAbout: () -> Unit
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(
+            "بخش‌های بیشتر",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            "برای دسترسی به ابزارهای تکمیلی همراه‌یار یکی از بخش‌های زیر را انتخاب کن.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Card(shape = RoundedCornerShape(20.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(shape = RoundedCornerShape(14.dp), color = adaptive(0xFFE2F3F0)) {
+                    Icon(Icons.Default.Notifications, contentDescription = null,
+                        tint = adaptive(0xFF087F72), modifier = Modifier.padding(12.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("ارتباطات زمان‌بندی‌شده", fontWeight = FontWeight.SemiBold)
+                    Text("مدیریت پیام‌ها و یادآوری‌های ارتباطی", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                OutlinedButton(onClick = onCommunications) { Text("ورود") }
+            }
+        }
+        Card(shape = RoundedCornerShape(20.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(shape = RoundedCornerShape(14.dp), color = adaptive(0xFFF0EAF9)) {
+                    Icon(Icons.Default.Description, contentDescription = null,
+                        tint = adaptive(0xFF65518A), modifier = Modifier.padding(12.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("اسناد و مدارک", fontWeight = FontWeight.SemiBold)
+                    Text("نگهداری و پیگیری تاریخ اسناد", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                OutlinedButton(onClick = onDocuments) { Text("ورود") }
+            }
+        }
+        Card(shape = RoundedCornerShape(20.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(shape = RoundedCornerShape(14.dp), color = adaptive(0xFFFFEEE4)) {
+                    Icon(Icons.Default.Info, contentDescription = null,
+                        tint = adaptive(0xFF9A542D), modifier = Modifier.padding(12.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("درباره همراه‌یار", fontWeight = FontWeight.SemiBold)
+                    Text("اطلاعات برنامه و راه‌های ارتباطی", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                OutlinedButton(onClick = onAbout) { Text("ورود") }
+            }
+        }
+    }
+}
 
 @Composable
 private fun AboutContactScreen(modifier: Modifier = Modifier) {
