@@ -264,6 +264,9 @@
 - پس از تأیید و انتقال مجاز تغییرات به شاخه پیش‌فرض، workflow امن باید در محیط GitHub با نام `release-signing` و حفاظت reviewer مستقر شود؛ keystoreها فقط به‌صورت Secret و فقط در فضای موقت runner استفاده شوند.
 - ساخت بسته نامزد انتشار، اعتبارسنجی APK و AAB، نگهداری کوتاه‌مدت artifact و پاک‌سازی keystore باید پیش از هر آپلود فروشگاهی در همان workflow پیاده‌سازی و آزمون شوند.
 - هیچ‌یک از Secretها یا فایل keystore نباید در گفتگو، Git، log یا artifact قرار گیرد.
+- قرارداد متغیرهای Gradle در `app/build.gradle.kts` علاوه بر Secretهای Base64 به مسیر فایل موقت نیاز دارد: `HAMRAHYAR_APP_KEYSTORE_PATH` و `HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PATH`. workflow باید Base64 را در فایل موقت با دسترسی محدود decode کند و این دو متغیر PATH را فقط برای همان job تنظیم کند؛ فایل موقت باید در `always()` پاک شود.
+- Secretهای `*_KEYSTORE_BASE64` محتوای رمزگذاری‌شده keystore هستند و به‌تنهایی جایگزین متغیرهای `*_KEYSTORE_PATH` مورد انتظار Gradle نیستند. پیش از ساخت Release، آزمون قرارداد Secret→temporary keystore file→Gradle environment باید روی runner انجام شود.
+
 
 ## وضعیت ممیزی ۲۵ دسامبر ۲۰۲۶
 
