@@ -249,10 +249,9 @@
 - [ ] تطبیق نهایی با merged manifest و همه SDKها و تکمیل Data safety / اظهارنامه‌های بازار بر اساس بسته Release واقعی.
 
 
-### ساخت نامزد انتشار با GitHub Actions
-- workflow دستی `.github/workflows/release-candidate.yml` اضافه شده است؛ فقط با `workflow_dispatch` اجرا می‌شود و هیچ فایلی را در فروشگاه منتشر نمی‌کند.
-- پیش از اجرا، مالک مخزن باید GitHub Environment با نام `release-signing` بسازد، دسترسی آن را محدود کند و در صورت امکان تأیید دستی reviewer را فعال کند.
-- Secretهای لازم:
+### آماده‌سازی امن ساخت نامزد انتشار
+- Gradle مسیرهای `assembleRelease`، `bundlePlay` و `bundleBazaar` را با کلیدهای جداگانه پشتیبانی می‌کند؛ ساخت Release واقعی هنوز با کلیدهای مالک پروژه انجام نشده است.
+- نام‌های Secret موردنیاز برای محیط امن:
   - `HAMRAHYAR_APP_KEYSTORE_BASE64`
   - `HAMRAHYAR_APP_KEYSTORE_PASSWORD`
   - `HAMRAHYAR_APP_KEY_ALIAS`
@@ -261,7 +260,7 @@
   - `HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PASSWORD`
   - `HAMRAHYAR_PLAY_UPLOAD_KEY_ALIAS`
   - `HAMRAHYAR_PLAY_UPLOAD_KEY_PASSWORD`
-- Workflow keystoreها را فقط در فضای موقت runner بازسازی می‌کند، APK Release و AABهای Play/Bazaar را می‌سازد، امضای APK و AAB بارگذاری Play را بررسی می‌کند و Artifact موقت با مهلت نگهداری سه‌روزه می‌سازد. این کار نه جایگزین Bundle Signer رسمی بازار است و نه به معنی انتشار فروشگاهی.
-- هیچ‌یک از Secretها یا فایل keystore نباید در گفتگو، Git، log یا artifact قرار گیرد. پیش از استفاده واقعی، اجرای آزمایشی workflow با Secretهای معتبر و بازبینی SHA-256 گواهی‌ها الزامی است.
-
-- نکته اجرایی: GitHub فقط workflowهای `workflow_dispatch` را زمانی قابل dispatch می‌کند که فایل workflow روی شاخه پیش‌فرض مخزن نیز وجود داشته باشد. چون تغییرات این شاخه هنوز ادغام نشده‌اند، این workflow فعلاً آماده‌سازی‌شده است و پس از بررسی/انتقال مجاز به `main` قابل اجرا خواهد بود؛ این مستندات به‌تنهایی مجوز ادغام PR نیستند.
+- یک workflow آزمایشی نامزد انتشار در شاخه توسعه بررسی شد، اما تا زمانی که مسیر manual dispatch روی شاخه پیش‌فرض قابل استقرار و اعتبارسنجی نباشد، فایل اجرایی آن در مخزن نگه داشته نمی‌شود. بنابراین فعلاً workflow فعال برای ساخت بسته امضاشده نداریم.
+- پس از تأیید و انتقال مجاز تغییرات به شاخه پیش‌فرض، workflow امن باید در محیط GitHub با نام `release-signing` و حفاظت reviewer مستقر شود؛ keystoreها فقط به‌صورت Secret و فقط در فضای موقت runner استفاده شوند.
+- ساخت بسته نامزد انتشار، اعتبارسنجی APK و AAB، نگهداری کوتاه‌مدت artifact و پاک‌سازی keystore باید پیش از هر آپلود فروشگاهی در همان workflow پیاده‌سازی و آزمون شوند.
+- هیچ‌یک از Secretها یا فایل keystore نباید در گفتگو، Git، log یا artifact قرار گیرد.
