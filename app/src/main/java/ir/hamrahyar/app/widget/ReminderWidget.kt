@@ -10,6 +10,8 @@ import android.widget.RemoteViews
 import ir.hamrahyar.app.MainActivity
 import ir.hamrahyar.app.R
 import ir.hamrahyar.app.data.HamrahYarDatabase
+import ir.hamrahyar.app.documents.DocumentReminderTime
+import ir.hamrahyar.app.data.ScheduledCommunicationEntity
 import ir.hamrahyar.app.reminders.PersianRecurrence
 import ir.hamrahyar.app.reminders.PersianRepeatRule
 import java.text.SimpleDateFormat
@@ -57,8 +59,32 @@ class ReminderWidget : AppWidgetProvider() {
                         }
                         nextDue?.let { UpcomingReminder(it, entry.title) }
                     }
+                val documentReminders = database.documentDao().getActiveWithExpiration()
+                    .mapNotNull { document ->
+                        val expiration = document.expirationAtMillis ?: return@mapNotNull null
+                        if (document.expirationReminderNotifiedForMillis == expiration) return@mapNotNull null
+                        val triggerAt = runCatching {
+                            DocumentReminderTime.calculate(expiration, document.reminderDaysBefore)
+                        }.getOrNull() ?: return@mapNotNull null
+                        if (triggerAt <= now) null
+                        else UpcomingReminder(triggerAt, "📄 ${document.title}")
+                    }
+                val communicationReminders = database.scheduledCommunicationDao().getPendingScheduled()
+                    .filter { it.status == ScheduledCommunicationEntity.STATUS_SCHEDULED && it.scheduledAtMillis > now }
+                    .map { communication ->
+                        val channelLabel = when (communication.channel) {
+                            ScheduledCommunicationEntity.CHANNEL_SMS -> "پیامک"
+                            ScheduledCommunicationEntity.CHANNEL_EMAIL -> "ایمیل"
+                            ScheduledCommunicationEntity.CHANNEL_CALL -> "تماس"
+                            else -> "ارتباط"
+                        }
+                        UpcomingReminder(
+                            communication.scheduledAtMillis,
+                            "✉️ $channelLabel · ${communication.recipientName}"
+                        )
+                    }
                 val formatter = SimpleDateFormat("EEE HH:mm", Locale("fa", "IR"))
-                val lines = (taskReminders + lifeReminders)
+                val lines = (taskReminders + lifeReminders + documentReminders + communicationReminders)
                     .sortedBy { it.dueAtMillis }
                     .take(4)
                     .joinToString("\n") {
