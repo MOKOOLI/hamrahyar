@@ -49,10 +49,26 @@ if ! wait_for_android_services; then
 fi
 
 echo "Starting Android instrumentation tests."
-if gradle :app:connectedDebugAndroidTest --no-daemon; then
+test_log="app/build/diagnostics/gradle-instrumentation.log"
+if gradle :app:connectedDebugAndroidTest --no-daemon > "$test_log" 2>&1; then
+  cat "$test_log"
   exit 0
 else
   test_exit_code=$?
+  cat "$test_log"
+fi
+
+# A transient repository/metadata failure can affect plugin resolution in a
+# fresh CI job. Refresh dependencies once only for this specific KSP failure;
+# do not retry genuine compilation or instrumentation assertion failures.
+if grep -q "com.google.devtools.ksp" "$test_log" &&
+  grep -q "Plugin .* was not found\|could not resolve plugin artifact" "$test_log"; then
+  echo "KSP plugin resolution failed; refreshing Gradle dependencies and retrying once."
+  if gradle :app:connectedDebugAndroidTest --no-daemon --refresh-dependencies; then
+    exit 0
+  else
+    test_exit_code=$?
+  fi
 fi
 
 echo "Instrumentation command failed with exit code $test_exit_code."
