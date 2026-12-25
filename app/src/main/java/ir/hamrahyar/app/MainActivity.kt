@@ -296,6 +296,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     var vibrationMenuExpanded by remember { mutableStateOf(false) }
     var pendingReminder by remember { mutableStateOf<PendingReminder?>(null) }
     var reminderPermissionDenied by remember { mutableStateOf(false) }
+    var exactAlarmAllowed by remember { mutableStateOf(ir.hamrahyar.app.reminders.ExactAlarm.allowed(context)) }
     var selectedTab by remember { mutableStateOf(0) }
     fun chooseHomeQuote(): InspirationalQuote {
         val quotePrefs = context.getSharedPreferences("hamrahyar_home_content", Context.MODE_PRIVATE)
@@ -316,6 +317,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
             if (event == Lifecycle.Event.ON_START) {
                 homeQuote = chooseHomeQuote()
                 currentSeason = currentPersianSeason(System.currentTimeMillis())
+                exactAlarmAllowed = ir.hamrahyar.app.reminders.ExactAlarm.allowed(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -475,6 +477,28 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     .padding(horizontal = 20.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !exactAlarmAllowed) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("برای اجرای دقیق یادآورها، مجوز آلارم را فعال کن.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Button(onClick = {
+                                val settingsIntent = Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                    data = Uri.parse("package:${context.packageName}")
+                                }
+                                runCatching { context.startActivity(settingsIntent) }
+                                    .onFailure { Toast.makeText(context, "باز کردن تنظیمات آلارم ممکن نشد.", Toast.LENGTH_LONG).show() }
+                            }) {
+                                Text("فعال‌سازی آلارم دقیق")
+                            }
+                        }
+                    }
+                }
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
