@@ -1,11 +1,13 @@
 package ir.hamrahyar.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import org.junit.Rule
 import org.junit.Test
@@ -47,6 +49,8 @@ class MainActivityNavigationTest {
         composeRule.onNodeWithText("بخش‌های بیشتر").assertIsDisplayed()
 
         composeRule.onNodeWithText("امروز").performClick()
-        composeRule.onNodeWithText("کارهای من").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard-list")
+            .performScrollToNode(hasText("کارهای من"))
+        composeRule.onNodeWithText("کارهای من").assertIsDisplayed()
     }
 }
