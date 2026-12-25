@@ -1,6 +1,6 @@
 name: ساخت نامزد انتشار همراه‌یار
 
-on:
+"on":
   workflow_dispatch:
 
 permissions:
