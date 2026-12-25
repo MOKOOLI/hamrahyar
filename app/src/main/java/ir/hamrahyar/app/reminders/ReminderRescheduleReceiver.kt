@@ -34,8 +34,11 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                 val database = HamrahYarDatabase.getInstance(appContext)
                 database.taskDao().getPendingReminders().forEach { task ->
                     val dueAt = task.dueAtMillis ?: return@forEach
-                    // Past one-shot reminders must not ring again; unfinished work is kept by WorkManager.
-                    if (dueAt <= System.currentTimeMillis()) return@forEach
+                    // Cancel both exact alarms and persisted WorkManager jobs for expired one-shot tasks.
+                    if (dueAt <= System.currentTimeMillis()) {
+                        ReminderScheduler.cancel(appContext, task.id)
+                        return@forEach
+                    }
                     ReminderScheduler.schedule(
                         appContext, task.id, task.title, dueAt,
                         soundPreset = task.reminderSound,
@@ -72,6 +75,9 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                             ReminderType.fromKey(entry.reminderType).notificationMessage,
                             entry.reminderSound, entry.reminderVibration, entry.customSoundUri, entry.customSoundFileName
                         )
+                    } else {
+                        // One-shot life-entry reminders must not survive as stale exact/WorkManager jobs.
+                        ReminderScheduler.cancel(appContext, reminderId)
                     }
                 }
             } catch (error: Exception) {
