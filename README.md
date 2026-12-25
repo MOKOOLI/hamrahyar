@@ -39,7 +39,7 @@
 - [امنیت و حریم خصوصی](SECURITY.md)
 
 ## ساخت و آزمون
-نیازمندی‌ها: JDK 17، Android SDK Platform 35 و Gradle 8.9.
+نیازمندی‌های همگام با CI فعلی: JDK 17، Android SDK Platform 36 و Build Tools 36.0.0، Gradle 8.11.1.
 
 ```bash
 gradle :app:testDebugUnitTest
