@@ -284,6 +284,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     ).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
+    var showAdvancedReminderOptions by remember { mutableStateOf(false) }
     var showTaskDatePicker by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<TaskEntity?>(null) }
     var newTitle by remember { mutableStateOf("") }
@@ -459,6 +460,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         selectedCustomAudio = null
                         selectedReminderSound = ReminderAudioSettings.SOUND_NOTIFICATION
                         selectedReminderVibration = ReminderAudioSettings.VIBRATION_DEFAULT
+                        showAdvancedReminderOptions = false
                         showAddDialog = true
                     },
                     shape = RoundedCornerShape(18.dp),
@@ -620,6 +622,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     editingTask = null
                     newTitle = title
                     dueAtMillis = null
+                    showAdvancedReminderOptions = false
                     showAddDialog = true
                 }
                 if (expiringDocuments.isNotEmpty()) {
@@ -696,6 +699,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                 selectedCustomAudio = task.customSoundFileName?.let { name ->
                                     ReminderAudioStore.StoredAudio(name, task.customSoundMimeType ?: "", task.customSoundSizeBytes ?: 0L, task.customSoundSha256 ?: "", "صدای ذخیره‌شده")
                                 }
+                                showAdvancedReminderOptions = true
                                 showAddDialog = true
                             }, onToggle = {
                                 scope.launch(Dispatchers.IO) {
@@ -730,6 +734,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     selectedCategory = "شخصی"
                     selectedPriority = 2
                     dueAtMillis = null
+                    showAdvancedReminderOptions = false
                     showAddDialog = false
                 },
                 title = { Text(if (editingTask == null) "ثبت کار جدید" else "ویرایش کار") },
@@ -769,44 +774,54 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                             Text(dueAtMillis?.let { "ساعت یادآوری: ${formatPersianTime(it)}" }
                                 ?: "ابتدا تاریخ را انتخاب کن")
                         }
-                        Text("تنظیمات هشدار", style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary)
-                        Box {
-                            OutlinedButton(onClick = { soundMenuExpanded = true },
-                                modifier = Modifier.fillMaxWidth()) {
-                                Text("صدای یادآور: ${ReminderAudioSettings.soundLabel(selectedReminderSound)}")
-                            }
-                            DropdownMenu(expanded = soundMenuExpanded,
-                                onDismissRequest = { soundMenuExpanded = false }) {
-                                ReminderAudioSettings.soundOptions.filterNot { it.first == ReminderAudioSettings.SOUND_CUSTOM }.forEach { option ->
-                                    DropdownMenuItem(text = { Text(option.second) },
-                                        onClick = { selectedReminderSound = option.first; soundMenuExpanded = false })
+                        OutlinedButton(
+                            onClick = { showAdvancedReminderOptions = !showAdvancedReminderOptions },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (showAdvancedReminderOptions) "بستن تنظیمات پیشرفته" else "تنظیمات پیشرفته هشدار")
+                        }
+                        if (showAdvancedReminderOptions) {
+                            Text("تنظیمات هشدار", style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary)
+                            Box {
+                                OutlinedButton(onClick = { soundMenuExpanded = true },
+                                    modifier = Modifier.fillMaxWidth()) {
+                                    Text("صدای یادآور: ${ReminderAudioSettings.soundLabel(selectedReminderSound)}")
+                                }
+                                DropdownMenu(expanded = soundMenuExpanded,
+                                    onDismissRequest = { soundMenuExpanded = false }) {
+                                    ReminderAudioSettings.soundOptions.filterNot { it.first == ReminderAudioSettings.SOUND_CUSTOM }.forEach { option ->
+                                        DropdownMenuItem(text = { Text(option.second) },
+                                            onClick = { selectedReminderSound = option.first; soundMenuExpanded = false })
+                                    }
                                 }
                             }
-                        }
-                        Box {
-                            OutlinedButton(onClick = { vibrationMenuExpanded = true },
-                                modifier = Modifier.fillMaxWidth()) {
-                                Text("لرزش: ${ReminderAudioSettings.vibrationLabel(selectedReminderVibration)}")
-                            }
-                            DropdownMenu(expanded = vibrationMenuExpanded,
-                                onDismissRequest = { vibrationMenuExpanded = false }) {
-                                ReminderAudioSettings.vibrationOptions.forEach { option ->
-                                    DropdownMenuItem(text = { Text(option.second) },
-                                        onClick = { selectedReminderVibration = option.first; vibrationMenuExpanded = false })
+                            Box {
+                                OutlinedButton(onClick = { vibrationMenuExpanded = true },
+                                    modifier = Modifier.fillMaxWidth()) {
+                                    Text("لرزش: ${ReminderAudioSettings.vibrationLabel(selectedReminderVibration)}")
+                                }
+                                DropdownMenu(expanded = vibrationMenuExpanded,
+                                    onDismissRequest = { vibrationMenuExpanded = false }) {
+                                    ReminderAudioSettings.vibrationOptions.forEach { option ->
+                                        DropdownMenuItem(text = { Text(option.second) },
+                                            onClick = { selectedReminderVibration = option.first; vibrationMenuExpanded = false })
+                                    }
                                 }
                             }
-                        }
-                        OutlinedButton(onClick = { taskAudioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (selectedCustomAudio != null || selectedCustomSoundUri != null) "فایل صوتی انتخاب‌شده" else "انتخاب فایل صوتی از گوشی") }
-                        OutlinedButton(onClick = {
-                            ReminderAudioSettings.preview(context, selectedReminderSound, selectedCustomSoundUri, selectedCustomAudio?.storedFileName)
-                        }, modifier = Modifier.fillMaxWidth()) {
-                            Text("پیش‌شنیدن صدا")
-                        }
-                        OutlinedButton(onClick = {
-                            ReminderAudioSettings.previewVibration(context, selectedReminderVibration)
-                        }, modifier = Modifier.fillMaxWidth()) {
-                            Text("پیش‌نمایش لرزش")
+                            OutlinedButton(onClick = { taskAudioPicker.launch(arrayOf("audio/*")) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (selectedCustomAudio != null || selectedCustomSoundUri != null) "فایل صوتی انتخاب‌شده" else "انتخاب فایل صوتی از گوشی")
+                            }
+                            OutlinedButton(onClick = {
+                                ReminderAudioSettings.preview(context, selectedReminderSound, selectedCustomSoundUri, selectedCustomAudio?.storedFileName)
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("پیش‌شنیدن صدا")
+                            }
+                            OutlinedButton(onClick = {
+                                ReminderAudioSettings.previewVibration(context, selectedReminderVibration)
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text("پیش‌نمایش لرزش")
+                            }
                         }
                     }
                 },
@@ -857,6 +872,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         selectedReminderVibration = ReminderAudioSettings.VIBRATION_DEFAULT
                         selectedCustomSoundUri = null
                         selectedCustomAudio = null
+                        showAdvancedReminderOptions = false
                         showAddDialog = false
                     }) { Text(if (editingTask == null) "ثبت کار" else "ذخیره تغییرات") }
                 },
@@ -867,6 +883,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         selectedCategory = "شخصی"
                         selectedPriority = 2
                         dueAtMillis = null
+                        showAdvancedReminderOptions = false
                         showAddDialog = false
                     }) { Text("انصراف") }
                 }
