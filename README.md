@@ -36,7 +36,8 @@
 - [راهنمای استفاده](docs/USER_GUIDE_FA.md)
 - [راهنمای نصب و پشتیبان‌گیری](docs/INSTALL_AND_BACKUP_FA.md)
 - [چک‌لیست امضای Release و انتشار Google Play/کافه‌بازار](docs/RELEASE_CHECKLIST_FA.md)
-- [امنیت و حریم خصوصی](SECURITY.md)
+- [سیاست حریم خصوصی (پیش‌نویس انتشار)](docs/PRIVACY_POLICY_FA.md)
+- [امنیت فنی و حریم خصوصی](SECURITY.md)
 
 ## ساخت و آزمون
 نیازمندی‌های همگام با CI فعلی: JDK 17، Android SDK Platform 36 و Build Tools 36.0.0، Gradle 8.11.1.
