@@ -247,3 +247,19 @@
 - این فایل هنوز URL عمومی نیست و نباید به‌عنوان لینک نهایی فروشگاه ثبت شود؛ ایمیل پشتیبانی موجود در پیش‌نویس باید توسط مالک پروژه تأیید شود.
 - [ ] انتشار سند روی URL عمومی HTTPS بدون نیاز به ورود و افزودن همان URL در برنامه و هر دو فروشگاه.
 - [ ] تطبیق نهایی با merged manifest و همه SDKها و تکمیل Data safety / اظهارنامه‌های بازار بر اساس بسته Release واقعی.
+
+
+### ساخت نامزد انتشار با GitHub Actions
+- workflow دستی `.github/workflows/release-candidate.yml` اضافه شده است؛ فقط با `workflow_dispatch` اجرا می‌شود و هیچ فایلی را در فروشگاه منتشر نمی‌کند.
+- پیش از اجرا، مالک مخزن باید GitHub Environment با نام `release-signing` بسازد، دسترسی آن را محدود کند و در صورت امکان تأیید دستی reviewer را فعال کند.
+- Secretهای لازم:
+  - `HAMRAHYAR_APP_KEYSTORE_BASE64`
+  - `HAMRAHYAR_APP_KEYSTORE_PASSWORD`
+  - `HAMRAHYAR_APP_KEY_ALIAS`
+  - `HAMRAHYAR_APP_KEY_PASSWORD`
+  - `HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_BASE64`
+  - `HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PASSWORD`
+  - `HAMRAHYAR_PLAY_UPLOAD_KEY_ALIAS`
+  - `HAMRAHYAR_PLAY_UPLOAD_KEY_PASSWORD`
+- Workflow keystoreها را فقط در فضای موقت runner بازسازی می‌کند، APK Release و AABهای Play/Bazaar را می‌سازد، امضای APK و AAB بارگذاری Play را بررسی می‌کند و Artifact موقت با مهلت نگهداری سه‌روزه می‌سازد. این کار نه جایگزین Bundle Signer رسمی بازار است و نه به معنی انتشار فروشگاهی.
+- هیچ‌یک از Secretها یا فایل keystore نباید در گفتگو، Git، log یا artifact قرار گیرد. پیش از استفاده واقعی، اجرای آزمایشی workflow با Secretهای معتبر و بازبینی SHA-256 گواهی‌ها الزامی است.
