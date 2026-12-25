@@ -215,6 +215,10 @@ class MainActivity : ComponentActivity() {
                 }
                 database.taskDao().getPendingReminders().forEach { task ->
                     val due = task.dueAtMillis ?: return@forEach
+                    if (due <= System.currentTimeMillis()) {
+                        ReminderScheduler.cancel(applicationContext, task.id)
+                        return@forEach
+                    }
                     ReminderScheduler.schedule(
                         applicationContext, task.id, task.title, due,
                         soundPreset = task.reminderSound,
@@ -234,12 +238,14 @@ class MainActivity : ComponentActivity() {
                             entry.reminderSound, entry.reminderVibration,
                             entry.customSoundUri, entry.customSoundFileName
                         )
-                    } else {
+                    } else if (due > System.currentTimeMillis()) {
                         ReminderScheduler.schedule(
                             applicationContext, reminderId, entry.title, due, message,
                             entry.reminderSound, entry.reminderVibration,
                             entry.customSoundUri, entry.customSoundFileName
                         )
+                    } else {
+                        ReminderScheduler.cancel(applicationContext, reminderId)
                     }
                 }
                 database.documentDao().getActiveWithExpiration().forEach { document ->
@@ -367,8 +373,23 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
     AppDark.value = androidx.compose.foundation.isSystemInDarkTheme()
     MaterialTheme(
         colorScheme = if (AppDark.value) androidx.compose.material3.darkColorScheme(
-            primary = adaptive(0xFF6FD6C6),
-            secondary = adaptive(0xFFC9B8F5)
+            primary = Color(0xFF79D9C8),
+            onPrimary = Color(0xFF07332D),
+            primaryContainer = Color(0xFF174B43),
+            onPrimaryContainer = Color(0xFFD0F5ED),
+            secondary = Color(0xFFD0BDF8),
+            onSecondary = Color(0xFF30234B),
+            secondaryContainer = Color(0xFF45365F),
+            onSecondaryContainer = Color(0xFFECE3FF),
+            tertiary = Color(0xFFFFB978),
+            onTertiary = Color(0xFF492A0B),
+            background = Color(0xFF10191B),
+            onBackground = Color(0xFFE8F0EF),
+            surface = Color(0xFF172326),
+            onSurface = Color(0xFFE8F0EF),
+            surfaceVariant = Color(0xFF263638),
+            onSurfaceVariant = Color(0xFFB6C5C4),
+            outline = Color(0xFF718583)
         ) else lightColorScheme(
             primary = profilePrimaryColor(selectedTheme),
             onPrimary = Color.White,
