@@ -184,3 +184,13 @@
 - workflow فعلی instrumentation را روی Emulator API 34 اجرا می‌کند، در حالی که compileSdk/targetSdk پروژه API 36 است. این تفکیک عمدی در workflow توضیح داده شده و نباید با اجرای instrumentation روی API 36 اشتباه گرفته شود.
 - API دریافت لاگ job در بررسی اخیر `BlobNotFound` برگرداند؛ این مسئله صرفاً مانع مشاهده لاگ کامل است و نتیجه آزمون را تعیین نمی‌کند.
 - تا موفقیت نهایی job شبیه‌ساز و بررسی گزارش XML، موارد پذیرش Backup/Restore، Migration و Instrumentation را تیک نزنید. آزمون گوشی واقعی، Release امضاشده، اعتبارسنجی گواهی مشترک Play/Bazaar و سایر موانع انتشار همچنان باز هستند.
+
+
+## نتیجه CI شماره 1071 — ۲۵ دسامبر ۲۰۲۶، ساعت 07:16 UTC
+
+- نتیجه کلی GitHub Actions: `success`؛ هر دو Job با موفقیت پایان یافتند.
+- Unit tests، lint و ساخت APK Debug موفق‌اند؛ dry-run taskهای Release/Play/Bazaar نیز موفق است.
+- Instrumentation روی Emulator API 34: هر ۶۷ تست تکمیل شده‌اند؛ صفر failure و صفر skipped؛ Gradle: `BUILD SUCCESSFUL`.
+- Artifact تشخیصی: [hamrahyar-instrumentation-diagnostics](https://github.com/MOKOOLI/hamrahyar/actions/runs/51739833996/artifacts/17832699168) (انقضا ۱ ژانویه ۲۰۲۷).
+- APK Debug: [hamrahyar-debug-apk](https://github.com/MOKOOLI/hamrahyar/actions/runs/51739833996#artifacts) (انقضا ۸ ژانویه ۲۰۲۷)؛ صرفاً خروجی آزمایشی است.
+- هنوز باید Backup/Restore و migration از نسخه‌های منتشرشده به‌صورت هدفمند بررسی شوند، آزمون روی دستگاه واقعی انجام شود، و Release signing / امضای مشترک و اعتبارسنجی بسته‌های Google Play و کافه‌بازار تکمیل شود. موفقیت dry-run به معنی تولید بسته قابل انتشار نیست.
