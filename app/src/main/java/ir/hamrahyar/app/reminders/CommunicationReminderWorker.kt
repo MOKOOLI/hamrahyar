@@ -51,7 +51,7 @@ class CommunicationReminderWorker(
                 else -> "ارتباط"
             }
             val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setSmallIcon(ir.hamrahyar.app.R.drawable.ic_notification)
                 .setContentTitle("یادآوری ارتباط با ${item.recipientName}")
                 .setContentText("زمان اقدام از طریق $channelLabel رسیده است.")
                 .setContentIntent(pending)

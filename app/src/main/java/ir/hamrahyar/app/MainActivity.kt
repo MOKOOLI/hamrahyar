@@ -142,6 +142,11 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(newBase.createConfigurationContext(configuration))
     }
 
+    override fun onStop() {
+        super.onStop()
+        ir.hamrahyar.app.widget.ReminderWidget.refresh(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val database = HamrahYarDatabase.getInstance(applicationContext)
@@ -359,35 +364,45 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
         }
     }
 
+    AppDark.value = androidx.compose.foundation.isSystemInDarkTheme()
     MaterialTheme(
-        colorScheme = lightColorScheme(
+        colorScheme = if (AppDark.value) androidx.compose.material3.darkColorScheme(
+            primary = adaptive(0xFF6FD6C6),
+            secondary = adaptive(0xFFC9B8F5)
+        ) else lightColorScheme(
             primary = profilePrimaryColor(selectedTheme),
             onPrimary = Color.White,
             primaryContainer = profilePrimaryContainerColor(selectedTheme),
             onPrimaryContainer = profileOnPrimaryContainerColor(selectedTheme),
-            secondary = Color(0xFF66558F),
+            secondary = adaptive(0xFF66558F),
             onSecondary = Color.White,
-            secondaryContainer = Color(0xFFEDE7FA),
-            tertiary = Color(0xFFE28B48),
-            background = Color(0xFFF4F7F8),
-            surface = Color(0xFFFFFEFC),
-            surfaceVariant = Color(0xFFEAF0F1),
-            onSurfaceVariant = Color(0xFF52636A)
+            secondaryContainer = adaptive(0xFFEDE7FA),
+            tertiary = adaptive(0xFFE28B48),
+            background = adaptive(0xFFF4F7F8),
+            surface = adaptive(0xFFFFFEFC),
+            surfaceVariant = adaptive(0xFFEAF0F1),
+            onSurfaceVariant = adaptive(0xFF52636A)
+        ),
+        shapes = androidx.compose.material3.Shapes(
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(20.dp),
+            large = RoundedCornerShape(28.dp)
         )
     ) {
+        FirstRunGuide()
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
                 NavigationBar(
-                    containerColor = Color(0xFFFFFEFC),
+                    containerColor = adaptive(0xFFFFFEFC),
                     tonalElevation = 8.dp
                 ) {
                     val navigationColors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = Color(0xFF064B43),
-                        selectedTextColor = Color(0xFF064B43),
-                        indicatorColor = Color(0xFFD8F3ED),
-                        unselectedIconColor = Color(0xFF718087),
-                        unselectedTextColor = Color(0xFF718087)
+                        selectedIconColor = adaptive(0xFF064B43),
+                        selectedTextColor = adaptive(0xFF064B43),
+                        indicatorColor = adaptive(0xFFD8F3ED),
+                        unselectedIconColor = adaptive(0xFF718087),
+                        unselectedTextColor = adaptive(0xFF718087)
                     )
                     NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 },
                         icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
@@ -427,7 +442,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         showAddDialog = true
                     },
                     shape = RoundedCornerShape(18.dp),
-                    containerColor = Color(0xFF087F72),
+                    containerColor = adaptive(0xFF087F72),
                     contentColor = Color.White
                 ) {
                     Icon(Icons.Default.Add, contentDescription = "ثبت کار جدید")
@@ -442,7 +457,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE2F3F0))
+                    colors = CardDefaults.cardColors(containerColor = adaptive(0xFFE2F3F0))
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
@@ -451,7 +466,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                     ) {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF087F72),
+                            color = adaptive(0xFF087F72),
                             modifier = Modifier.padding(1.dp)
                         ) {
                             Icon(
@@ -466,12 +481,12 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                 "همراه‌یار",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF064B43)
+                                color = adaptive(0xFF064B43)
                             )
                             Text(
                                 "همراه هوشمند زندگی روزمره",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF47736D)
+                                color = adaptive(0xFF47736D)
                             )
                             TextButton(onClick = { showProfileSetup = true }) {
                                 Text("ویرایش نام و رنگ‌بندی")
@@ -524,7 +539,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         Text(
                             "امروز را با آرامش و برنامه‌ریزی پیش ببر.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFFE0F4EF)
+                            color = adaptive(0xFFE0F4EF)
                         )
                         SeasonalQuoteCard(homeQuote)
                         OccasionHighlightCard()
@@ -543,13 +558,13 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         "کارهای باقی‌مانده",
                         tasks.count { !it.isDone }.toString(),
                         Modifier.weight(1f),
-                        Color(0xFFE5F3F1)
+                        adaptive(0xFFE5F3F1)
                     )
                     SummaryCard(
                         "انجام‌شده",
                         tasks.count { it.isDone }.toString(),
                         Modifier.weight(1f),
-                        Color(0xFFF0EAF9)
+                        adaptive(0xFFF0EAF9)
                     )
                 }
                 ForgottenRemindersCard { title ->
@@ -680,6 +695,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                             label = { Text("عنوان کار") },
                             singleLine = true
                         )
+                        VoiceInputButton { newTitle = it }
                         CategoryPicker(selectedCategory) { selectedCategory = it }
                         PriorityPicker(selectedPriority) { selectedPriority = it }
                         OutlinedButton(onClick = { showTaskDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
@@ -905,8 +921,8 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            MiniMoneyCard("درآمد", income, Color(0xFF16734A), Modifier.weight(1f))
-            MiniMoneyCard("هزینه", expenses, Color(0xFFB54735), Modifier.weight(1f))
+            MiniMoneyCard("درآمد", income, adaptive(0xFF16734A), Modifier.weight(1f))
+            MiniMoneyCard("هزینه", expenses, adaptive(0xFFB54735), Modifier.weight(1f))
         }
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -945,7 +961,7 @@ private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modi
                             Text(
                                 "${if (item.transactionType == "درآمد") "+" else "−"}${item.amountToman.toPersianDigits().formatThousands()}",
                                 fontWeight = FontWeight.Bold,
-                                color = if (item.transactionType == "درآمد") Color(0xFF16734A) else Color(0xFFB54735)
+                                color = if (item.transactionType == "درآمد") adaptive(0xFF16734A) else adaptive(0xFFB54735)
                             )
                             TextButton(onClick = {                                editingTransactionId = item.id
                                 editingSpentAtMillis = item.spentAtMillis
@@ -1121,8 +1137,8 @@ private fun ObligationsSection(database: HamrahYarDatabase) {
             TextButton(onClick = { showForm = true }) { Text("ثبت مورد") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MiniMoneyCard("بدهی باز", debt, Color(0xFFB54735), Modifier.weight(1f))
-            MiniMoneyCard("طلب باز", receivable, Color(0xFF16734A), Modifier.weight(1f))
+            MiniMoneyCard("بدهی باز", debt, adaptive(0xFFB54735), Modifier.weight(1f))
+            MiniMoneyCard("طلب باز", receivable, adaptive(0xFF16734A), Modifier.weight(1f))
         }
         items.forEach { item ->
             val paymentHistory by database.obligationPaymentDao()
@@ -1886,7 +1902,7 @@ private fun AboutContactScreen(modifier: Modifier = Modifier) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = Color(0xFFE2F3F0))
+            colors = CardDefaults.cardColors(containerColor = adaptive(0xFFE2F3F0))
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(20.dp),
@@ -1894,22 +1910,22 @@ private fun AboutContactScreen(modifier: Modifier = Modifier) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(shape = RoundedCornerShape(14.dp), color = Color(0xFF087F72)) {
+                    Surface(shape = RoundedCornerShape(14.dp), color = adaptive(0xFF087F72)) {
                         Icon(Icons.Default.Info, contentDescription = null,
                             tint = Color.White, modifier = Modifier.padding(10.dp))
                     }
                     Text("درباره همراه‌یار", style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold, color = Color(0xFF064B43))
+                        fontWeight = FontWeight.ExtraBold, color = adaptive(0xFF064B43))
                 }
                 Text(
                     "همراه‌یار، همراه هوشمند زندگی روزمره؛ برای نظم‌دادن به کارها، برنامه‌ها، اسناد و امور شخصی شما.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFF315D57)
+                    color = adaptive(0xFF315D57)
                 )
                 Text(
                     "این برنامه با رویکرد حریم خصوصی، ذخیره‌سازی محلی و استفاده آفلاین توسعه داده می‌شود.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF47736D)
+                    color = adaptive(0xFF47736D)
                 )
             }
         }
@@ -1923,7 +1939,7 @@ private fun AboutContactScreen(modifier: Modifier = Modifier) {
                 Text("تلگرام", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("@moh3nko", style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold, color = Color(0xFF087F72))
+                    fontWeight = FontWeight.SemiBold, color = adaptive(0xFF087F72))
                 Button(onClick = { uriHandler.openUri("https://t.me/moh3nko") },
                     modifier = Modifier.fillMaxWidth()) {
                     Text("ارتباط در تلگرام")
@@ -1937,7 +1953,7 @@ private fun AboutContactScreen(modifier: Modifier = Modifier) {
                 Text("ایمیل", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("mkoolivand14@gmail.com", style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold, color = Color(0xFF087F72))
+                    fontWeight = FontWeight.SemiBold, color = adaptive(0xFF087F72))
                 Button(onClick = { uriHandler.openUri("mailto:mkoolivand14@gmail.com") },
                     modifier = Modifier.fillMaxWidth()) {
                     Text("ارسال ایمیل")

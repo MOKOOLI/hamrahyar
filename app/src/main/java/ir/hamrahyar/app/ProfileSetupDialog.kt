@@ -31,24 +31,24 @@ private val profileThemes = listOf(
 )
 
 fun profilePrimaryColor(theme: String): Color = when (theme) {
-    "violet" -> Color(0xFF6954A5)
-    "ocean" -> Color(0xFF176B87)
-    "sunset" -> Color(0xFFB85C45)
-    else -> Color(0xFF087F72)
+    "violet" -> adaptive(0xFF6954A5)
+    "ocean" -> adaptive(0xFF176B87)
+    "sunset" -> adaptive(0xFFB85C45)
+    else -> adaptive(0xFF087F72)
 }
 
 fun profilePrimaryContainerColor(theme: String): Color = when (theme) {
-    "violet" -> Color(0xFFEDE7FA)
-    "ocean" -> Color(0xFFDDEFF5)
-    "sunset" -> Color(0xFFFFE8DF)
-    else -> Color(0xFFD8F3ED)
+    "violet" -> adaptive(0xFFEDE7FA)
+    "ocean" -> adaptive(0xFFDDEFF5)
+    "sunset" -> adaptive(0xFFFFE8DF)
+    else -> adaptive(0xFFD8F3ED)
 }
 
 fun profileOnPrimaryContainerColor(theme: String): Color = when (theme) {
-    "violet" -> Color(0xFF38285F)
-    "ocean" -> Color(0xFF103E50)
-    "sunset" -> Color(0xFF612B20)
-    else -> Color(0xFF064B43)
+    "violet" -> adaptive(0xFF38285F)
+    "ocean" -> adaptive(0xFF103E50)
+    "sunset" -> adaptive(0xFF612B20)
+    else -> adaptive(0xFF064B43)
 }
 
 @Composable

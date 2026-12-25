@@ -63,14 +63,14 @@ class ReminderWorker(
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
             )
             val builder = NotificationCompat.Builder(applicationContext, channelId)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setSmallIcon(ir.hamrahyar.app.R.drawable.ic_notification)
                 .setContentTitle(title)
                 .setContentText(message)
                 // Keep reminder details off the lock screen; the user can still see them after unlocking.
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setPublicVersion(
                     NotificationCompat.Builder(applicationContext, channelId)
-                        .setSmallIcon(android.R.drawable.ic_dialog_info)
+                        .setSmallIcon(ir.hamrahyar.app.R.drawable.ic_notification)
                         .setContentTitle("یادآوری همراه‌یار")
                         .setContentText("یک یادآوری شخصی دارید.")
                         .build()
