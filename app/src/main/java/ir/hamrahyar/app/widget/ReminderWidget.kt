@@ -10,33 +10,56 @@ import android.widget.RemoteViews
 import ir.hamrahyar.app.MainActivity
 import ir.hamrahyar.app.R
 import ir.hamrahyar.app.data.HamrahYarDatabase
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class ReminderWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val result = goAsync()
+        val pendingResult = goAsync()
+        val appContext = context.applicationContext
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val lines = HamrahYarDatabase.getInstance(context.applicationContext)
-                    .taskDao().getPendingReminders()
+                val now = System.currentTimeMillis()
+                val database = HamrahYarDatabase.getInstance(appContext)
+                val taskReminders = database.taskDao().getPendingReminders()
+                    .mapNotNull { task ->
+                        val due = task.dueAtMillis ?: return@mapNotNull null
+                        if (due <= now) null else UpcomingReminder(due, task.title)
+                    }
+                val lifeReminders = database.lifeEntryDao().getPendingReminders()
+                    .mapNotNull { entry ->
+                        val due = entry.dueAtMillis ?: return@mapNotNull null
+                        // Recurring reminders are rescheduled by the reminder worker. Only
+                        // show a stored occurrence here when it is still in the future.
+                        if (due <= now) null else UpcomingReminder(due, entry.title)
+                    }
+                val formatter = SimpleDateFormat("EEE HH:mm", Locale("fa", "IR"))
+                val lines = (taskReminders + lifeReminders)
                     .sortedBy { it.dueAtMillis }
                     .take(4)
-                    .joinToString("\n") { "• " + it.title }
+                    .joinToString("\n") {
+                        "• ${it.title}  ·  ${formatter.format(Date(it.dueAtMillis))}"
+                    }
                 val open = PendingIntent.getActivity(
-                    context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+                    appContext, 0, Intent(appContext, MainActivity::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
-                val views = RemoteViews(context.packageName, R.layout.widget_reminders).apply {
-                    setTextViewText(R.id.widget_list, lines.ifBlank { "یادآوری در پیش نیست" })
+                val views = RemoteViews(appContext.packageName, R.layout.widget_reminders).apply {
+                    setTextViewText(R.id.widget_list, lines.ifBlank { "یادآوری آینده‌ای ثبت نشده است" })
                     setOnClickPendingIntent(R.id.widget_root, open)
                 }
                 manager.updateAppWidget(ids, views)
             } finally {
-                result.finish()
+                pendingResult.finish()
             }
         }
     }
+
+    private data class UpcomingReminder(val dueAtMillis: Long, val title: String)
 
     companion object {
         fun refresh(context: Context) {
