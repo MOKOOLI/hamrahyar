@@ -37,7 +37,7 @@ object ReminderScheduler {
 
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInputData(data)
-            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .setInitialDelay(delay + ExactAlarm.set(context, "task-reminder-$taskId", dueAtMillis, data), TimeUnit.MILLISECONDS)
             .build()
 
         WorkManager.getInstance(context).enqueueUniqueWork(
@@ -135,7 +135,7 @@ object ReminderScheduler {
             .build()
         val request = OneTimeWorkRequestBuilder<ReminderWorker>()
             .setInputData(data)
-            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .setInitialDelay(delay + ExactAlarm.set(context, tag, dueAtMillis, data), TimeUnit.MILLISECONDS)
             .addTag(tag)
             .build()
 
@@ -147,6 +147,8 @@ object ReminderScheduler {
     }
 
     fun cancel(context: Context, taskId: Long) {
+        ExactAlarm.cancel(context, "task-reminder-$taskId")
+        ExactAlarm.cancel(context, "recurring-reminder-$taskId")
         WorkManager.getInstance(context).cancelUniqueWork("task-reminder-$taskId")
         WorkManager.getInstance(context).cancelUniqueWork("recurring-reminder-$taskId")
     }

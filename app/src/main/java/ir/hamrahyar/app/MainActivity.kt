@@ -552,6 +552,12 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         Color(0xFFF0EAF9)
                     )
                 }
+                ForgottenRemindersCard { title ->
+                    editingTask = null
+                    newTitle = title
+                    dueAtMillis = null
+                    showAddDialog = true
+                }
                 if (expiringDocuments.isNotEmpty()) {
                     Card(shape = RoundedCornerShape(14.dp)) {
                         Row(
