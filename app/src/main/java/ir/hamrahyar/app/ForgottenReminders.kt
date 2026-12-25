@@ -62,7 +62,9 @@ fun ForgottenRemindersCard(onPick: (String) -> Unit) {
             }) { Text("برای زنگ سر وقت، آلارم دقیق را فعال کن", color = Color.White) }
         }
         TextButton(onClick = {
-            ReminderScheduler.schedule(context, 999_999_999L, "آزمایش یادآور", System.currentTimeMillis() + 60_000L)
+            // Keep the one-off test reminder isolated from persisted task IDs and other alarms.
+            val testReminderId = System.currentTimeMillis()
+            ReminderScheduler.schedule(context, testReminderId, "آزمایش یادآور", testReminderId + 60_000L)
             Toast.makeText(context, "یک دقیقه دیگر باید اعلان ببینی. اعلان‌ها را روشن نگه دار.", Toast.LENGTH_LONG).show()
         }) { Text("آزمایش یادآور", color = Color.White) }
     }
