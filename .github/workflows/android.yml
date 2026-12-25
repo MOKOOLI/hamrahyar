@@ -65,6 +65,9 @@ jobs:
     needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      # Hosted Ubuntu runners do not expose KVM; current Android Emulator requires explicit TCG opt-in.
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - name: دریافت کد
         uses: actions/checkout@v4
