@@ -412,3 +412,15 @@ HEAD جاری شاخه توسعه `7ca1af23604db59f50a283e19bb9c1780dc7c845` ا�
 - [ ] هیچ تغییری در `main` یا PR #5 انجام نشده است. انتشار عمومی همچنان تأیید نشده و به تست‌های CI روی HEAD جاری، دستگاه واقعی، امضای Release، سیاست حریم خصوصی عمومی و تکمیل فروشگاه‌ها وابسته است.
 
 اجرای CI فعلی: https://github.com/MOKOOLI/hamrahyar/actions/runs/51796503060
+
+
+## نتیجه اجرای CI شماره 1083 و اصلاح تست داشبورد — ۲۵ دسامبر ۲۰۲۶
+
+- Run [#1083](https://github.com/MOKOOLI/hamrahyar/actions/runs/51805662098) روی commit `65ba10e79e425552ffff2a627863913e562235db` لغو شد؛ Job ساخت/آزمون اولیه موفق بود، اما Job شبیه‌ساز پس از ۴۵ دقیقه به سقف زمان رسید.
+- Artifact تشخیصی `17857624070` بررسی شد. شبیه‌ساز در نهایت boot شد و instrumentation واقعاً آغاز شد؛ در فایل نتایج، ۱۸ تست موفق، ۱ تست ناموفق و یک تست دیگر در وضعیت شروع‌شده ثبت شده‌اند. ۵۷ تست باقیمانده به نتیجه نرسیدند.
+- شکست قطعی مشاهده‌شده در `MainActivityNavigationTest.dashboardCanBeReachedAndScrolledToTaskList` بود: `performScrollTo()` نمی‌توانست عنوان «کارهای من» را در semantics tree پیدا کند، چون آیتم LazyColumn هنوز compose نشده بود. این مورد شکست assertion تست UI است، نه شکست منطق پایگاه داده.
+- [x] تست داشبورد به اسکرول از طریق semantics خود LazyColumn تغییر کرد: `performScrollToNode(hasText("کارهای من"))`؛ تست اکنون فهرست را با test tag پایدار `dashboard-list` هدف می‌گیرد.
+- [x] تغییرات در شاخه `feature/exact-alarm-ui` ثبت شدند: `77af4c3cf17fa41de31e46e8b1f235e01d151f8e` و `df3b5cbe5f4b637807ea73b8f15f8c516fb6a821`.
+- [ ] اجرای CI روی آخرین commit شامل test tag باید کامل شود؛ تا موفقیت کل instrumentation، این اصلاح تأییدشده محسوب نمی‌شود.
+- [ ] زمان اجرای طولانی Emulator/TCG و ناتمام‌ماندن suite باید با شواهد Run بعدی بررسی شود؛ افزایش timeout یا تغییر image بدون بررسی بیشتر انجام نشود.
+- هیچ تغییری در `main` یا PR #5 انجام نشده است. انتشار عمومی همچنان تأیید نشده است.
