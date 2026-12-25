@@ -80,6 +80,7 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
                         ReminderScheduler.cancel(appContext, reminderId)
                     }
                 }
+                ir.hamrahyar.app.widget.ReminderWidget.refresh(appContext)
             } catch (error: Exception) {
                 Log.e(TAG, "Could not restore pending reminders", error)
             } finally {
