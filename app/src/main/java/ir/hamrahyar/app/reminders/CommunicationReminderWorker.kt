@@ -15,6 +15,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import ir.hamrahyar.app.data.ScheduledCommunicationEntity
+import ir.hamrahyar.app.widget.ReminderWidget
 
 class CommunicationReminderWorker(
     appContext: Context,
@@ -28,6 +29,7 @@ class CommunicationReminderWorker(
         if (item.status != ScheduledCommunicationEntity.STATUS_SCHEDULED) return Result.success()
         if (item.scheduledAtMillis > System.currentTimeMillis()) return Result.retry()
         if (dao.markDue(id) == 0) return Result.success()
+        ReminderWidget.refresh(applicationContext)
 
         createChannel()
         if (Build.VERSION.SDK_INT >= 33 &&
