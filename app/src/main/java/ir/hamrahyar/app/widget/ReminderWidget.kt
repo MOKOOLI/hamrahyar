@@ -10,6 +10,8 @@ import android.widget.RemoteViews
 import ir.hamrahyar.app.MainActivity
 import ir.hamrahyar.app.R
 import ir.hamrahyar.app.data.HamrahYarDatabase
+import ir.hamrahyar.app.reminders.PersianRecurrence
+import ir.hamrahyar.app.reminders.PersianRepeatRule
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -33,9 +35,27 @@ class ReminderWidget : AppWidgetProvider() {
                 val lifeReminders = database.lifeEntryDao().getPendingReminders()
                     .mapNotNull { entry ->
                         val due = entry.dueAtMillis ?: return@mapNotNull null
-                        // Recurring reminders are rescheduled by the reminder worker. Only
-                        // show a stored occurrence here when it is still in the future.
-                        if (due <= now) null else UpcomingReminder(due, entry.title)
+                        val intervalDays = entry.repeatIntervalDays
+                        val nextDue = if (intervalDays != null && intervalDays > 0) {
+                            runCatching {
+                                val rule = PersianRepeatRule.fromIntervalDays(intervalDays)
+                                if (due > now) {
+                                    due
+                                } else {
+                                    val (anchorDay, anchorMonth) = PersianRecurrence.persianDateParts(due)
+                                    PersianRecurrence.nextOccurrenceAfter(
+                                        due,
+                                        rule,
+                                        now,
+                                        anchorDay = anchorDay,
+                                        anchorMonth = anchorMonth
+                                    )
+                                }
+                            }.getOrNull()
+                        } else {
+                            due.takeIf { it > now }
+                        }
+                        nextDue?.let { UpcomingReminder(it, entry.title) }
                     }
                 val formatter = SimpleDateFormat("EEE HH:mm", Locale("fa", "IR"))
                 val lines = (taskReminders + lifeReminders)
