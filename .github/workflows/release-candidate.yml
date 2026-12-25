@@ -1,0 +1,119 @@
+name: ساخت نامزد انتشار همراه‌یار
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hamrahyar-release-candidate
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ساخت بسته‌های امضاشده (بدون انتشار فروشگاهی)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: release-signing
+    env:
+      HAMRAHYAR_APP_KEYSTORE_PATH: ${{ runner.temp }}/hamrahyar-app.jks
+      HAMRAHYAR_APP_KEYSTORE_PASSWORD: ${{ secrets.HAMRAHYAR_APP_KEYSTORE_PASSWORD }}
+      HAMRAHYAR_APP_KEY_ALIAS: ${{ secrets.HAMRAHYAR_APP_KEY_ALIAS }}
+      HAMRAHYAR_APP_KEY_PASSWORD: ${{ secrets.HAMRAHYAR_APP_KEY_PASSWORD }}
+      HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PATH: ${{ runner.temp }}/hamrahyar-play-upload.jks
+      HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+      HAMRAHYAR_PLAY_UPLOAD_KEY_ALIAS: ${{ secrets.HAMRAHYAR_PLAY_UPLOAD_KEY_ALIAS }}
+      HAMRAHYAR_PLAY_UPLOAD_KEY_PASSWORD: ${{ secrets.HAMRAHYAR_PLAY_UPLOAD_KEY_PASSWORD }}
+      APP_KEYSTORE_BASE64: ${{ secrets.HAMRAHYAR_APP_KEYSTORE_BASE64 }}
+      PLAY_UPLOAD_KEYSTORE_BASE64: ${{ secrets.HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_BASE64 }}
+
+    steps:
+      - name: دریافت کد
+        uses: actions/checkout@v4
+
+      - name: بررسی وجود اسرار امضا
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(HAMRAHYAR_APP_KEYSTORE_PASSWORD HAMRAHYAR_APP_KEY_ALIAS HAMRAHYAR_APP_KEY_PASSWORD HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PASSWORD HAMRAHYAR_PLAY_UPLOAD_KEY_ALIAS HAMRAHYAR_PLAY_UPLOAD_KEY_PASSWORD APP_KEYSTORE_BASE64 PLAY_UPLOAD_KEYSTORE_BASE64)
+          for name in "${required[@]}"; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::A required signing secret is missing: $name"
+              exit 1
+            fi
+          done
+
+      - name: بازیابی keystoreها در فضای موقت runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$APP_KEYSTORE_BASE64" | base64 --decode > "$HAMRAHYAR_APP_KEYSTORE_PATH"
+          printf '%s' "$PLAY_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PATH"
+          test -s "$HAMRAHYAR_APP_KEYSTORE_PATH"
+          test -s "$HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PATH"
+
+      - name: نصب جاوا
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: آماده‌سازی Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: آماده‌سازی Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+
+      - name: ساخت APK Release و بسته‌های Play/Bazaar
+        run: gradle :app:assembleRelease :app:bundlePlay :app:bundleBazaar --no-daemon
+
+      - name: اعتبارسنجی APK Release و گواهی K_app
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$(find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$apk"
+          apksigner verify --verbose "$apk"
+          apksigner verify --print-certs "$apk" | tee "$RUNNER_TEMP/app-certificate.txt"
+          grep -q 'Signer #1 certificate SHA-256 digest' "$RUNNER_TEMP/app-certificate.txt"
+
+      - name: اعتبارسنجی امضای AAB بارگذاری Google Play
+        shell: bash
+        run: |
+          set -euo pipefail
+          aab="$(find app/build/outputs/bundle/play -maxdepth 1 -type f -name '*.aab' -print -quit)"
+          test -n "$aab"
+          jarsigner -verify "$aab"
+
+      - name: گردآوری خروجی‌ها و اطلاعات نسخه
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-candidate
+          find app/build/outputs/apk/release -maxdepth 1 -type f -name '*.apk' -exec cp {} release-candidate/ \;
+          find app/build/outputs/bundle/play -maxdepth 1 -type f -name '*.aab' -exec cp {} release-candidate/ \;
+          find app/build/outputs/bundle/bazaar -maxdepth 1 -type f -name '*.aab' -exec cp {} release-candidate/ \;
+          cp "$RUNNER_TEMP/app-certificate.txt" release-candidate/
+          printf 'Commit: %s\n' "$GITHUB_SHA" > release-candidate/build-info.txt
+          grep -E 'versionCode|versionName|applicationId|targetSdk' app/build.gradle.kts >> release-candidate/build-info.txt
+          find release-candidate -maxdepth 1 -type f -printf '%f %s bytes\n'
+
+      - name: بارگذاری بسته‌های نامزد انتشار
+        uses: actions/upload-artifact@v4
+        with:
+          name: hamrahyar-release-candidate
+          path: release-candidate/*
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: پاک‌سازی keystoreهای runner
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$HAMRAHYAR_APP_KEYSTORE_PATH" "$HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PATH" "$RUNNER_TEMP/app-certificate.txt"
