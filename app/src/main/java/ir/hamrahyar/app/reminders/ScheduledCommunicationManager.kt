@@ -3,6 +3,7 @@ package ir.hamrahyar.app.reminders
 import android.content.Context
 import ir.hamrahyar.app.data.HamrahYarDatabase
 import ir.hamrahyar.app.data.ScheduledCommunicationEntity
+import ir.hamrahyar.app.widget.ReminderWidget
 
 /** Coordinates local persistence and unique WorkManager scheduling. */
 class ScheduledCommunicationManager(
@@ -22,6 +23,7 @@ class ScheduledCommunicationManager(
             database.scheduledCommunicationDao().deleteUnscheduled(id)
             throw failure
         }
+        ReminderWidget.refresh(context)
         return id
     }
 
@@ -48,12 +50,16 @@ class ScheduledCommunicationManager(
             runCatching { CommunicationScheduler.schedule(context, existing) }
             throw failure
         }
+        ReminderWidget.refresh(context)
         return true
     }
 
     suspend fun cancel(id: Long): Boolean {
         val changed = database.scheduledCommunicationDao().cancel(id)
-        if (changed > 0) CommunicationScheduler.cancel(context, id)
+        if (changed > 0) {
+            CommunicationScheduler.cancel(context, id)
+            ReminderWidget.refresh(context)
+        }
         return changed > 0
     }
 
