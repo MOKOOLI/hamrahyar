@@ -1,222 +1,1485 @@
 package ir.hamrahyar.app
 
+import android.Manifest
+import android.content.Context
+import android.net.Uri
+import android.content.res.Configuration
+import android.app.Activity
+import android.app.TimePickerDialog
+import android.widget.Toast
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import ir.hamrahyar.app.calendar.PersianDateFormatter
+import ir.hamrahyar.app.data.DatabaseBackup
+import ir.hamrahyar.app.data.BudgetEntity
+import ir.hamrahyar.app.data.ExpenseEntity
+import ir.hamrahyar.app.data.HamrahYarDatabase
+import ir.hamrahyar.app.data.ObligationEntity
+import ir.hamrahyar.app.data.LifeEntryEntity
+import ir.hamrahyar.app.data.TaskEntity
+import ir.hamrahyar.app.reminders.ReminderScheduler
+import ir.hamrahyar.app.reminders.ScheduledCommunicationsScreen
+import ir.hamrahyar.app.documents.DocumentHubScreen
+import ir.hamrahyar.app.shopping.ShoppingHubScreen
+import ir.hamrahyar.app.vehicles.VehicleHubScreen
+import ir.hamrahyar.app.documents.DocumentExpirationScheduler
+import ir.hamrahyar.app.reminders.ReminderType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
+import kotlin.math.roundToInt
+import java.util.Locale
 
-private data class TaskItem(
-    val id: Int,
+private data class PendingReminder(
+    val id: Long,
     val title: String,
-    val done: Boolean = false
+    val dueAtMillis: Long,
+    val message: String,
+    val repeatIntervalDays: Int? = null
 )
 
+private fun enqueueReminder(context: Context, reminder: PendingReminder) {
+    if (reminder.repeatIntervalDays != null) {
+        ReminderScheduler.scheduleRecurring(
+            context, reminder.id, reminder.title, reminder.dueAtMillis,
+            reminder.repeatIntervalDays, reminder.message
+        )
+    } else {
+        ReminderScheduler.schedule(
+            context, reminder.id, reminder.title, reminder.dueAtMillis, reminder.message
+        )
+    }
+}
+
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        val configuration = Configuration(newBase.resources.configuration)
+        configuration.setLocale(Locale("fa", "IR"))
+        super.attachBaseContext(newBase.createConfigurationContext(configuration))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val database = HamrahYarDatabase.getInstance(applicationContext)
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val removedOrphans = ir.hamrahyar.app.documents.DocumentAttachmentStore.storageMutex.withLock {
+                    val knownAttachmentNames = database.documentAttachmentDao().getAll()
+                        .mapTo(mutableSetOf()) { it.storedFileName }
+                    ir.hamrahyar.app.documents.DocumentAttachmentStore
+                        .removeOrphanedPrivateFiles(applicationContext, knownAttachmentNames)
+                }
+                if (removedOrphans > 0) {
+                    Log.i("DocumentAttachments", "تعداد فایل‌های موقت/یتیم پاک‌شده: $removedOrphans")
+                }
+                database.documentDao().getActiveWithExpiration().forEach { document ->
+                    runCatching { DocumentExpirationScheduler.schedule(applicationContext, document) }
+                        .onFailure { error ->
+                            Log.w("DocumentReminders", "زمان‌بندی سند ${document.id} انجام نشد.", error)
+                        }
+                }
+            } catch (error: Exception) {
+                Log.w("DocumentReminders", "بازیابی زمان‌بندی یا پاک‌سازی پیوست‌ها انجام نشد.", error)
+            }
+        }
         setContent {
-            CompositionLocalProviderRtl {
-                HamrahYarApp()
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalLayoutDirection provides LayoutDirection.Rtl
+            ) {
+                HamrahYarApp(database)
             }
         }
     }
 }
 
 @Composable
-private fun CompositionLocalProviderRtl(content: @Composable () -> Unit) {
-    androidx.compose.runtime.CompositionLocalProvider(
-        LocalLayoutDirection provides LayoutDirection.Rtl,
-        content = content
-    )
-}
-
-@Composable
-private fun HamrahYarApp() {
-    val tasks = remember {
-        mutableStateListOf(
-            TaskItem(1, "پرداخت قبض اینترنت"),
-            TaskItem(2, "خرید مایحتاج خانه"),
-            TaskItem(3, "تماس با تعمیرکار")
-        )
-    }
+private fun HamrahYarApp(database: HamrahYarDatabase) {
+    val context = LocalContext.current
+    val tasks by database.taskDao().observeAll().collectAsState(initial = emptyList())
+    val upcomingLifeEntries by database.lifeEntryDao().observePendingDue().collectAsState(initial = emptyList())
+    val expiringDocuments by database.documentDao().observeExpiring(
+        System.currentTimeMillis() + 30L * 24L * 60L * 60L * 1000L
+    ).collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
     var showAddDialog by remember { mutableStateOf(false) }
+    var showTaskDatePicker by remember { mutableStateOf(false) }
+    var editingTask by remember { mutableStateOf<TaskEntity?>(null) }
     var newTitle by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("شخصی") }
+    var selectedPriority by remember { mutableStateOf(2) }
+    var dueAtMillis by remember { mutableStateOf<Long?>(null) }
+    var pendingReminder by remember { mutableStateOf<PendingReminder?>(null) }
+    var reminderPermissionDenied by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableStateOf(0) }
+
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val pending = pendingReminder
+        reminderPermissionDenied = !granted
+        if (granted && pending != null) enqueueReminder(context, pending)
+        pendingReminder = null
+    }
+
+    fun scheduleReminder(
+        taskId: Long,
+        title: String,
+        due: Long,
+        message: String = "زمان انجام این کار رسیده است.",
+        repeatIntervalDays: Int? = null
+    ) {
+        val reminder = PendingReminder(taskId, title, due, message, repeatIntervalDays)
+        // Persist the WorkManager schedule even if Android notification permission is denied.
+        // Recurring work can then keep its calendar cadence and start notifying if permission
+        // is granted later, instead of silently losing the schedule at creation time.
+        enqueueReminder(context, reminder)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingReminder = reminder
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     MaterialTheme(
         colorScheme = lightColorScheme(
-            primary = androidx.compose.ui.graphics.Color(0xFF087F72),
-            secondary = androidx.compose.ui.graphics.Color(0xFF526B65),
-            background = androidx.compose.ui.graphics.Color(0xFFF6F8F7),
-            surface = androidx.compose.ui.graphics.Color.White
+            primary = Color(0xFF087F72),
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFFD8F3ED),
+            onPrimaryContainer = Color(0xFF064B43),
+            secondary = Color(0xFF66558F),
+            onSecondary = Color.White,
+            secondaryContainer = Color(0xFFEDE7FA),
+            tertiary = Color(0xFFE28B48),
+            background = Color(0xFFF4F7F8),
+            surface = Color(0xFFFFFEFC),
+            surfaceVariant = Color(0xFFEAF0F1),
+            onSurfaceVariant = Color(0xFF52636A)
         )
     ) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
+            bottomBar = {
+                NavigationBar {
+                    NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 },
+                        icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
+                        label = { Text("امروز") })
+                    NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 },
+                        icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
+                        label = { Text("تقویم") })
+                    NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 },
+                        icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = null) },
+                        label = { Text("مالی") })
+                    NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 },
+                        icon = { Icon(Icons.Default.Event, contentDescription = null) },
+                        label = { Text("زندگی") })
+                    NavigationBarItem(selected = selectedTab == 4, onClick = { selectedTab = 4 },
+                        icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
+                        label = { Text("ارتباطات") })
+                    NavigationBarItem(selected = selectedTab == 5, onClick = { selectedTab = 5 },
+                        icon = { Icon(Icons.Default.Description, contentDescription = null) },
+                        label = { Text("اسناد") })
+                }
+            },
             floatingActionButton = {
-                FloatingActionButton(onClick = { showAddDialog = true }) {
+                if (selectedTab == 0) FloatingActionButton(onClick = {
+                    editingTask = null
+                    newTitle = ""
+                    selectedCategory = "شخصی"
+                    selectedPriority = 2
+                    dueAtMillis = null
+                    showAddDialog = true
+                }) {
                     Icon(Icons.Default.Add, contentDescription = "ثبت کار جدید")
                 }
             }
         ) { padding ->
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
+                modifier = Modifier.fillMaxSize().padding(padding)
                     .padding(horizontal = 20.dp, vertical = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                Text(
-                    text = "همراه‌یار",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "سلام! امروز چه کارهایی داری؟",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SummaryCard("کارهای امروز", tasks.count { !it.done }.toString(), Modifier.weight(1f))
-                    SummaryCard("انجام‌شده", tasks.count { it.done }.toString(), Modifier.weight(1f))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFE2F3F0))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFF087F72),
+                            modifier = Modifier.padding(1.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.AutoAwesome,
+                                contentDescription = "نشان همراه‌یار",
+                                tint = Color.White,
+                                modifier = Modifier.padding(11.dp)
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "همراه‌یار",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF064B43)
+                            )
+                            Text(
+                                "همراه هوشمند زندگی روزمره",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF47736D)
+                            )
+                        }
+                    }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Event, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Text(
-                        "  فهرست کارها",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
+                if (selectedTab == 2) {
+                    FinanceScreen(database, Modifier.weight(1f))
+                } else if (selectedTab == 3) {
+                    LifeHubScreen(
+                        database,
+                        Modifier.weight(1f),
+                        onScheduleReminder = { id, title, due, message, interval ->
+                            scheduleReminder(id, title, due, message, interval)
+                        }
+                    )
+                } else if (selectedTab == 4) {
+                    ScheduledCommunicationsScreen(database, Modifier.weight(1f))
+                } else if (selectedTab == 5) {
+                    DocumentHubScreen(database, Modifier.weight(1f))
+                } else if (selectedTab == 1) {
+                    CalendarScreen(tasks, Modifier.weight(1f))
+                } else {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF087F72))
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            "سلام، روزت بخیر 🌿",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Text(
+                            "امروز را با آرامش و برنامه‌ریزی پیش ببر.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFFE0F4EF)
+                        )
+                    }
+                }
+                if (reminderPermissionDenied) {
+                    Card(shape = RoundedCornerShape(14.dp)) {
+                        Text("مجوز اعلان داده نشد؛ کارها ذخیره می‌شوند اما یادآوری نمایش داده نمی‌شود.",
+                            modifier = Modifier.padding(12.dp),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SummaryCard(
+                        "کارهای باقی‌مانده",
+                        tasks.count { !it.isDone }.toString(),
+                        Modifier.weight(1f),
+                        Color(0xFFE5F3F1)
+                    )
+                    SummaryCard(
+                        "انجام‌شده",
+                        tasks.count { it.isDone }.toString(),
+                        Modifier.weight(1f),
+                        Color(0xFFF0EAF9)
                     )
                 }
+                if (expiringDocuments.isNotEmpty()) {
+                    Card(shape = RoundedCornerShape(14.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {                                Text("اسناد نیازمند پیگیری", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    "${expiringDocuments.size} سند منقضی‌شده یا دارای موعد انقضا در ۳۰ روز آینده",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                                Text(
+                                    expiringDocuments.take(2).joinToString("، ") { it.title },
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                            TextButton(onClick = { selectedTab = 5 }) { Text("اسناد") }
+                        }
+                    }
+                }
+                if (upcomingLifeEntries.isNotEmpty()) {
+                    Text("موعدهای نزدیک زندگی", style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold)
+                    upcomingLifeEntries.take(4).forEach { entry ->
+                        Card(shape = RoundedCornerShape(14.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(entry.title, fontWeight = FontWeight.SemiBold)
+                                    Text(entry.module, style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.secondary)
+                                    entry.dueAtMillis?.let { due ->
+                                        Text(PersianDateFormatter.format(due, "EEEE، d MMMM"),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary)
+                                    }
+                                }
+                                TextButton(onClick = { selectedTab = 3 }) { Text("مشاهده") }
+                            }
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Event, contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary)
+                    Text("  کارهای من", style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold)
+                }
                 if (tasks.isEmpty()) {
-                    Text("هنوز کاری ثبت نکرده‌ای. با دکمه افزودن، اولین کار را ثبت کن.")
+                    Card(shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("هنوز کاری ثبت نکرده‌ای.", fontWeight = FontWeight.SemiBold)
+                            Text("با دکمه افزودن، اولین کار را ثبت کن.")
+                        }
+                    }
                 } else {
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(tasks, key = { it.id }) { task ->
-                            TaskRow(task = task, onToggle = {
-                                val index = tasks.indexOfFirst { item -> item.id == task.id }
-                                if (index >= 0) tasks[index] = task.copy(done = !task.done)
+                            TaskRow(task = task, onEdit = {
+                                editingTask = task
+                                newTitle = task.title
+                                selectedCategory = task.category
+                                selectedPriority = task.priority
+                                dueAtMillis = task.dueAtMillis
+                                showAddDialog = true
+                            }, onToggle = {
+                                scope.launch(Dispatchers.IO) {
+                                    database.taskDao().update(task.copy(isDone = !task.isDone))
+                                }
+                                if (!task.isDone) ReminderScheduler.cancel(context, task.id)
+                                else task.dueAtMillis?.let {
+                                    scheduleReminder(task.id, task.title, it)
+                                }
+                            }, onDelete = {
+                                scope.launch(Dispatchers.IO) {
+                                    database.taskDao().delete(task.id)
+                                }
+                                ReminderScheduler.cancel(context, task.id)
                             })
                         }
                     }
                 }
+                }
             }
         }
 
-        if (showAddDialog) {
+        if (showAddDialog && selectedTab != 2) {
             AlertDialog(
-                onDismissRequest = { showAddDialog = false },
-                title = { Text("ثبت کار جدید") },
+                onDismissRequest = {
+                    editingTask = null
+                    newTitle = ""
+                    selectedCategory = "شخصی"
+                    selectedPriority = 2
+                    dueAtMillis = null
+                    showAddDialog = false
+                },
+                title = { Text(if (editingTask == null) "ثبت کار جدید" else "ویرایش کار") },
                 text = {
-                    OutlinedTextField(
-                        value = newTitle,
-                        onValueChange = { newTitle = it },
-                        label = { Text("چه کاری را نباید فراموش کنی؟") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = newTitle,
+                            onValueChange = { newTitle = it },
+                            label = { Text("عنوان کار") },
+                            singleLine = true
+                        )
+                        CategoryPicker(selectedCategory) { selectedCategory = it }
+                        PriorityPicker(selectedPriority) { selectedPriority = it }
+                        OutlinedButton(onClick = { showTaskDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(dueAtMillis?.let { "موعد: ${PersianDateFormatter.format(it)}" }
+                                ?: "افزودن موعد و یادآوری")
+                        }
+                        OutlinedButton(enabled = dueAtMillis != null, onClick = {
+                            val base = dueAtMillis ?: System.currentTimeMillis()
+                            val calendar = java.util.Calendar.getInstance().apply { timeInMillis = base }
+                            TimePickerDialog(context, { _, hour, minute ->
+                                val updated = java.util.Calendar.getInstance().apply {
+                                    timeInMillis = base
+                                    set(java.util.Calendar.HOUR_OF_DAY, hour)
+                                    set(java.util.Calendar.MINUTE, minute)
+                                    set(java.util.Calendar.SECOND, 0)
+                                    set(java.util.Calendar.MILLISECOND, 0)
+                                }
+                                dueAtMillis = updated.timeInMillis
+                            }, calendar.get(java.util.Calendar.HOUR_OF_DAY),
+                                calendar.get(java.util.Calendar.MINUTE), true).show()
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(dueAtMillis?.let { "ساعت یادآوری: ${formatPersianTime(it)}" }
+                                ?: "ابتدا تاریخ را انتخاب کن")
+                        }
+                    }
                 },
                 confirmButton = {
-                    Button(
-                        enabled = newTitle.isNotBlank(),
-                        onClick = {
-                            tasks.add(TaskItem((tasks.maxOfOrNull { it.id } ?: 0) + 1, newTitle.trim()))
-                            newTitle = ""
-                            showAddDialog = false
+                    Button(enabled = newTitle.isNotBlank(), onClick = {
+                        val title = newTitle.trim()
+                        val category = selectedCategory
+                        val priority = selectedPriority
+                        val due = dueAtMillis
+                        val existing = editingTask
+                        scope.launch {
+                            val id = withContext(Dispatchers.IO) {
+                                if (existing == null) {
+                                    database.taskDao().insert(
+                                        TaskEntity(title = title, category = category,
+                                            priority = priority, dueAtMillis = due)
+                                    )
+                                } else {
+                                    database.taskDao().update(
+                                        existing.copy(title = title, category = category,
+                                            priority = priority, dueAtMillis = due)
+                                    )
+                                    existing.id
+                                }
+                            }
+                            if (due != null) scheduleReminder(id, title, due)
+                            else ReminderScheduler.cancel(context, id)
                         }
-                    ) { Text("ثبت") }
+                        editingTask = null
+                        newTitle = ""
+                        selectedCategory = "شخصی"
+                        selectedPriority = 2
+                        dueAtMillis = null
+                        showAddDialog = false
+                    }) { Text(if (editingTask == null) "ثبت کار" else "ذخیره تغییرات") }
                 },
                 dismissButton = {
                     TextButton(onClick = {
+                        editingTask = null
                         newTitle = ""
+                        selectedCategory = "شخصی"
+                        selectedPriority = 2
+                        dueAtMillis = null
                         showAddDialog = false
                     }) { Text("انصراف") }
                 }
             )
         }
+        if (showTaskDatePicker) {
+            PersianDatePickerDialog(
+                initialMillis = dueAtMillis,
+                minimumMillis = System.currentTimeMillis(),
+                onDismiss = { showTaskDatePicker = false },
+                onDateSelected = { selected -> dueAtMillis = mergeDateAndTime(selected, dueAtMillis); showTaskDatePicker = false }
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun CalendarScreen(tasks: List<TaskEntity>, modifier: Modifier = Modifier) {
+    val upcoming = tasks.filter { !it.isDone && it.dueAtMillis != null }
+        .sortedBy { it.dueAtMillis }
+    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("تقویم و برنامه‌ها", style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold)
+        Text(PersianDateFormatter.format(System.currentTimeMillis(), "EEEE، d MMMM yyyy"),
+            color = MaterialTheme.colorScheme.secondary)
+        if (upcoming.isEmpty()) {
+            Card(shape = RoundedCornerShape(18.dp)) {
+                Text("برنامه زمان‌دار ثبت نشده است. از بخش کارها برای تعیین موعد استفاده کن.",
+                    modifier = Modifier.padding(18.dp))
+            }
+        } else {
+            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(upcoming, key = { it.id }) { task ->
+                    Card(shape = RoundedCornerShape(16.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(task.title, fontWeight = FontWeight.SemiBold)
+                            Text(PersianDateFormatter.format(task.dueAtMillis!!, "EEEE، d MMMM yyyy"),
+                                color = MaterialTheme.colorScheme.primary)
+                            Text("${task.category} • اولویت ${when (task.priority) { 3 -> "زیاد"; 1 -> "کم"; else -> "معمولی" }}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun SummaryCard(title: String, value: String, modifier: Modifier = Modifier) {
+private fun FinanceScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier) {
+    val transactions by database.expenseDao().observeAll().collectAsState(initial = emptyList())
+    val expenses by database.expenseDao().observeTotalExpensesToman().collectAsState(initial = 0L)
+    val income by database.expenseDao().observeTotalIncomeToman().collectAsState(initial = 0L)
+    val budgets by database.budgetDao().observeAll().collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var showDialog by remember { mutableStateOf(false) }
+    var showShoppingHub by remember { mutableStateOf(false) }
+    var showVehicleHub by remember { mutableStateOf(false) }
+    var editingTransactionId by remember { mutableStateOf<Long?>(null) }
+    var editingSpentAtMillis by remember { mutableStateOf<Long?>(null) }
+    var title by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("خوراک") }
+    var transactionType by remember { mutableStateOf("هزینه") }
+    var showBudgetDialog by remember { mutableStateOf(false) }
+    var budgetCategory by remember { mutableStateOf("خوراک") }
+    var budgetAmount by remember { mutableStateOf("") }
+    var typeMenuExpanded by remember { mutableStateOf(false) }
+    val balance = income - expenses
+
+    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text("مدیریت مالی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { showShoppingHub = true }) { Text("فهرست خرید") }
+            TextButton(onClick = { showVehicleHub = true }) { Text("خودرو") }
+        }
+        Card(shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("مانده خالص ثبت‌شده", color = Color.White)
+                Text("${balance.toPersianDigits().formatThousands()} تومان",
+                    style = MaterialTheme.typography.headlineMedium, color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            MiniMoneyCard("درآمد", income, Color(0xFF16734A), Modifier.weight(1f))
+            MiniMoneyCard("هزینه", expenses, Color(0xFFB54735), Modifier.weight(1f))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text("بودجه‌های ماهانه", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            TextButton(onClick = { showBudgetDialog = true }) { Text("تنظیم بودجه") }
+        }
+        if (budgets.isNotEmpty()) {
+            budgets.forEach { budget ->
+                BudgetProgressCard(budget, database)
+            }
+        } else {
+            Text("برای کنترل مخارج، می‌توانی سقف هزینه هر دسته را تعیین کنی.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+        }
+        ObligationsSection(database)
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text("تراکنش‌ها", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Button(onClick = { showDialog = true }) { Text("ثبت تراکنش") }
+        }
+        if (transactions.isEmpty()) {
+            Card(shape = RoundedCornerShape(18.dp)) {
+                Text("هنوز درآمد یا هزینه‌ای ثبت نشده است.", modifier = Modifier.padding(18.dp))
+            }
+        } else {
+            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(transactions, key = { it.id }) { item ->
+                    Card(shape = RoundedCornerShape(16.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.title, fontWeight = FontWeight.SemiBold)
+                                Text("${item.transactionType} • ${item.category}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary)
+                            }
+                            Text(
+                                "${if (item.transactionType == "درآمد") "+" else "−"}${item.amountToman.toPersianDigits().formatThousands()}",
+                                fontWeight = FontWeight.Bold,
+                                color = if (item.transactionType == "درآمد") Color(0xFF16734A) else Color(0xFFB54735)
+                            )
+                            TextButton(onClick = {                                editingTransactionId = item.id
+                                editingSpentAtMillis = item.spentAtMillis
+                                title = item.title
+                                amount = item.amountToman.toString()
+                                category = item.category
+                                transactionType = item.transactionType
+                                showDialog = true
+                            }) { Text("ویرایش") }
+                            TextButton(onClick = {
+                                scope.launch(Dispatchers.IO) { database.expenseDao().delete(item.id) }
+                            }) { Text("حذف") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showBudgetDialog) {
+        AlertDialog(
+            onDismissRequest = { showBudgetDialog = false },
+            title = { Text("تنظیم بودجه ماهانه") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CategoryPicker(budgetCategory) { budgetCategory = it }
+                    OutlinedTextField(
+                        value = budgetAmount,
+                        onValueChange = { value -> budgetAmount = value.normalizeDigits().filter { ch -> ch in '0'..'9' } },
+                        label = { Text("سقف ماهانه به تومان") },
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(enabled = (budgetAmount.toLongOrNull() ?: 0L) > 0L, onClick = {
+                    val budget = BudgetEntity(budgetCategory, budgetAmount.toLong())
+                    scope.launch(Dispatchers.IO) { database.budgetDao().save(budget) }
+                    budgetAmount = ""
+                    showBudgetDialog = false
+                }) { Text("ذخیره بودجه") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBudgetDialog = false }) { Text("انصراف") }
+            }
+        )
+    }
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                editingTransactionId = null
+                editingSpentAtMillis = null
+                title = ""
+                amount = ""
+                category = "خوراک"
+                transactionType = "هزینه"
+                showDialog = false
+            },
+            title = { Text(if (editingTransactionId == null) "ثبت تراکنش" else "ویرایش تراکنش") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { typeMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("نوع تراکنش: $transactionType")
+                    }
+                    DropdownMenu(expanded = typeMenuExpanded, onDismissRequest = { typeMenuExpanded = false }) {
+                        listOf("درآمد", "هزینه").forEach { kind ->
+                            DropdownMenuItem(text = { Text(kind) }, onClick = {
+                                transactionType = kind
+                                typeMenuExpanded = false
+                            })
+                        }
+                    }
+                    OutlinedTextField(value = title, onValueChange = { title = it },
+                        label = { Text("عنوان تراکنش") }, singleLine = true)
+                    OutlinedTextField(value = amount, onValueChange = { value ->
+                        amount = value.normalizeDigits().filter { ch -> ch in '0'..'9' }
+                    }, label = { Text("مبلغ به تومان") }, singleLine = true)
+                    CategoryPicker(category) { category = it }
+                }
+            },
+            confirmButton = {
+                Button(enabled = title.isNotBlank() && (amount.toLongOrNull() ?: 0L) > 0L, onClick = {
+                    val item = ExpenseEntity(
+                        id = editingTransactionId ?: 0L,
+                        title = title.trim(),
+                        amountToman = amount.toLong(),
+                        category = category,
+                        spentAtMillis = editingSpentAtMillis ?: System.currentTimeMillis(),
+                        transactionType = transactionType
+                    )
+                    scope.launch(Dispatchers.IO) {
+                        if (editingTransactionId == null) database.expenseDao().insert(item)
+                        else database.expenseDao().update(item)
+                    }
+                    editingTransactionId = null
+                    editingSpentAtMillis = null
+                    title = ""
+                    amount = ""
+                    category = "خوراک"
+                    transactionType = "هزینه"
+                    showDialog = false
+                }) { Text("ذخیره") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    editingTransactionId = null
+                    editingSpentAtMillis = null
+                    title = ""
+                    amount = ""
+                    category = "خوراک"
+                    transactionType = "هزینه"
+                    showDialog = false
+                }) { Text("انصراف") }
+            }
+        )
+    }
+    if (showVehicleHub) {
+        Dialog(
+            onDismissRequest = { showVehicleHub = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                VehicleHubScreen(database = database, onBack = { showVehicleHub = false })
+            }
+        }
+    }
+    if (showShoppingHub) {
+        Dialog(
+            onDismissRequest = { showShoppingHub = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                ShoppingHubScreen(
+                    database = database,
+                    onBack = { showShoppingHub = false }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ObligationsSection(database: HamrahYarDatabase) {
+    val items by database.obligationDao().observeAll().collectAsState(initial = emptyList())
+    val debt by database.obligationDao().observeOpenDebtTotal().collectAsState(initial = 0L)
+    val receivable by database.obligationDao().observeOpenReceivableTotal().collectAsState(initial = 0L)
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var showForm by remember { mutableStateOf(false) }
+    var title by remember { mutableStateOf("") }
+    var counterparty by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf("بدهی") }
+    var kindExpanded by remember { mutableStateOf(false) }
+    var paymentFor by remember { mutableStateOf<ObligationEntity?>(null) }
+    var paymentAmount by remember { mutableStateOf("") }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("بدهی و طلب", style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { showForm = true }) { Text("ثبت مورد") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MiniMoneyCard("بدهی باز", debt, Color(0xFFB54735), Modifier.weight(1f))
+            MiniMoneyCard("طلب باز", receivable, Color(0xFF16734A), Modifier.weight(1f))
+        }
+        items.forEach { item ->
+            val paymentHistory by database.obligationPaymentDao()
+                .observeForObligation(item.id).collectAsState(initial = emptyList())
+            val paidAmount = paymentHistory.sumOf { it.amountToman }
+            val outstanding = (item.amountToman - paidAmount).coerceAtLeast(0L)
+            Card(shape = RoundedCornerShape(14.dp)) {
+                Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(item.title, fontWeight = FontWeight.SemiBold)
+                        Text(listOf(item.kind, item.counterparty, if (item.isSettled) "تسویه‌شده" else "باز")
+                            .filter { it.isNotBlank() }.joinToString(" • "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary)
+                        Text(item.amountToman.toPersianDigits().formatThousands() + " تومان",
+                            fontWeight = FontWeight.Bold)
+                        Text(
+                            "پرداخت‌شده: ${paidAmount.toPersianDigits().formatThousands()} • مانده: ${outstanding.toPersianDigits().formatThousands()} تومان",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        paymentHistory.take(3).forEach { payment ->
+                            Text(
+                                "پرداخت ${PersianDateFormatter.format(payment.paidAtMillis)}: ${payment.amountToman.toPersianDigits().formatThousands()} تومان" +
+                                    if (payment.note.isBlank()) "" else " • ${payment.note}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                    }
+                    if (!item.isSettled) {
+                        TextButton(onClick = { paymentFor = item; paymentAmount = "" }) { Text("ثبت پرداخت") }
+                        TextButton(onClick = {
+                            scope.launch(Dispatchers.IO) {
+                                val settled = database.settleObligation(item.id)
+                                if (!settled) withContext(Dispatchers.Main) {
+                                    Toast.makeText(context, "این مورد قبلاً تسویه شده یا مانده‌ای ندارد.", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }) { Text("تسویه کامل") }
+                    }
+                    TextButton(onClick = {
+                        scope.launch(Dispatchers.IO) {
+                            database.obligationPaymentDao().deleteForObligation(item.id)
+                            database.obligationDao().delete(item.id)
+                        }
+                    }) { Text("حذف") }
+                }
+            }
+        }
+    }
+
+    if (paymentFor != null) {
+        val target = paymentFor!!
+        AlertDialog(
+            onDismissRequest = { paymentFor = null },
+            title = { Text("ثبت پرداخت برای " + target.title) },
+            text = {
+                OutlinedTextField(value = paymentAmount, onValueChange = {
+                    paymentAmount = it.normalizeDigits().filter { ch -> ch in '0'..'9' }
+                }, label = { Text("مبلغ پرداخت‌شده به تومان") }, singleLine = true)
+            },
+            confirmButton = {
+                Button(enabled = (paymentAmount.toLongOrNull() ?: 0L) > 0L, onClick = {
+                    val entered = paymentAmount.toLong()
+                    scope.launch(Dispatchers.IO) {
+                        val recorded = database.recordPayment(target.id, entered)
+                        if (!recorded) withContext(Dispatchers.Main) {
+                            Toast.makeText(
+                                context,
+                                "مبلغ پرداخت از مانده بیشتر است یا مورد قبلاً تسویه شده.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                    paymentFor = null
+                }) { Text("ثبت پرداخت") }
+            },
+            dismissButton = { TextButton(onClick = { paymentFor = null }) { Text("انصراف") } }
+        )
+    }
+
+    if (showForm) {
+        AlertDialog(
+            onDismissRequest = { showForm = false },
+            title = { Text("ثبت بدهی یا طلب") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { kindExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("نوع: $kind")
+                    }
+                    DropdownMenu(expanded = kindExpanded, onDismissRequest = { kindExpanded = false }) {
+                        listOf("بدهی", "طلب").forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = {
+                                kind = option
+                                kindExpanded = false
+                            })
+                        }
+                    }
+                    OutlinedTextField(value = title, onValueChange = { title = it },
+                        label = { Text("عنوان") }, singleLine = true)
+                    OutlinedTextField(value = counterparty, onValueChange = { counterparty = it },
+                        label = { Text("طرف حساب (اختیاری)") }, singleLine = true)
+                    OutlinedTextField(value = amount, onValueChange = {
+                        amount = it.normalizeDigits().filter { ch -> ch in '0'..'9' }
+                    }, label = { Text("مبلغ به تومان") }, singleLine = true)
+                }
+            },
+            confirmButton = {
+                Button(enabled = title.isNotBlank() && (amount.toLongOrNull() ?: 0L) > 0L,
+                    onClick = {
+                        val record = ObligationEntity(title = title.trim(),
+                            counterparty = counterparty.trim(), amountToman = amount.toLong(), kind = kind)
+                        scope.launch(Dispatchers.IO) { database.obligationDao().insert(record) }
+                        title = ""
+                        counterparty = ""
+                        amount = ""
+                        kind = "بدهی"
+                        showForm = false
+                    }) { Text("ذخیره") }
+            },
+            dismissButton = { TextButton(onClick = { showForm = false }) { Text("انصراف") } }
+        )
+    }
+}
+
+private const val LIFE_REMINDER_BASE = 1_000_000_000L
+
+@Composable
+private fun LifeHubScreen(
+    database: HamrahYarDatabase,
+    modifier: Modifier = Modifier,
+    onScheduleReminder: (Long, String, Long, String, Int?) -> Unit
+) {    val modules = listOf("اسناد و مدارک", "خانه و خانواده", "خودرو",
+        "سلامت و یادآوری", "کار و تحصیل", "سفر و برنامه‌ریزی", "قبض‌ها و پرداخت‌های دوره‌ای")
+    var selectedModule by remember { mutableStateOf(modules.first()) }
+    val entries by database.lifeEntryDao().observeModule(selectedModule).collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var showForm by remember { mutableStateOf(false) }
+    var showRestoreWarning by remember { mutableStateOf(false) }
+    var showExportPasswordDialog by remember { mutableStateOf(false) }
+    var showRestorePasswordDialog by remember { mutableStateOf(false) }
+    var exportPassword by remember { mutableStateOf("") }
+    var exportPasswordConfirm by remember { mutableStateOf("") }
+    var restorePassword by remember { mutableStateOf("") }
+    var pendingExportPassword by remember { mutableStateOf("") }
+    var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
+    var title by remember { mutableStateOf("") }
+    var details by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var dueAt by remember { mutableStateOf<Long?>(null) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var repeatIntervalDays by remember { mutableStateOf<Int?>(null) }
+    var repeatMenuExpanded by remember { mutableStateOf(false) }
+    var reminderType by remember { mutableStateOf(ReminderType.GENERAL) }
+    var reminderTypeMenuExpanded by remember { mutableStateOf(false) }
+    val exportBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        if (uri == null) {
+            pendingExportPassword = ""
+        } else {
+            val password = pendingExportPassword.toCharArray()
+            pendingExportPassword = ""
+            scope.launch {
+                try {
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            DatabaseBackup.export(context, database, uri, password)
+                        }
+                    }
+                        .onSuccess { Toast.makeText(context, "نسخه پشتیبان رمزگذاری‌شده ذخیره شد.", Toast.LENGTH_LONG).show() }
+                        .onFailure { Toast.makeText(context, "خطا در پشتیبان‌گیری: ${it.message}", Toast.LENGTH_LONG).show() }
+                } finally {
+                    password.fill('\u0000')
+                }
+            }
+        }
+    }
+    val importBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            pendingRestoreUri = uri
+            restorePassword = ""
+            showRestorePasswordDialog = true
+        }
+    }
+
+    Column(modifier = modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("همه امور زندگی در یک جا", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("اطلاعات این بخش روی همین دستگاه نگهداری می‌شود.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+        Text(
+            "نسخه‌های جدید پشتیبان با رمز عبور رمزگذاری می‌شوند؛ نسخه‌های قدیمی بدون رمز نیز قابل بازیابی‌اند.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { showExportPasswordDialog = true }) { Text("پشتیبان‌گیری رمزگذاری‌شده") }
+            OutlinedButton(onClick = { showRestoreWarning = true }) {
+                Text("بازیابی اطلاعات")
+            }
+        }
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(modules) { module ->
+                androidx.compose.material3.FilterChip(selected = selectedModule == module,
+                    onClick = { selectedModule = module; repeatIntervalDays = null }, label = { Text(module) })
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(selectedModule, style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Button(onClick = { showForm = true }) { Text("افزودن") }
+        }
+        if (entries.isEmpty()) {
+            Card(shape = RoundedCornerShape(16.dp)) {
+                Text("هنوز موردی ثبت نشده است. با افزودن، اولین مورد را وارد کن.", modifier = Modifier.padding(16.dp))
+            }
+        } else {
+            LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(entries, key = { it.id }) { entry ->
+                    Card(shape = RoundedCornerShape(15.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(entry.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                Checkbox(checked = entry.isDone, onCheckedChange = { checked ->
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            database.lifeEntryDao().update(entry.copy(isDone = checked))
+                                        }
+                                        val reminderId = LIFE_REMINDER_BASE + entry.id
+                                        if (checked) {
+                                            ReminderScheduler.cancel(context, reminderId)
+                                        } else {
+                                            entry.dueAtMillis?.let { due ->
+                                                onScheduleReminder(
+                                                    reminderId, entry.title, due,
+                                                    ReminderType.fromKey(entry.reminderType).notificationMessage,
+                                                    entry.repeatIntervalDays
+                                                )
+                                            }
+                                        }
+                                    }
+                                })
+                            }
+                            Text(ReminderType.fromKey(entry.reminderType).label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            if (entry.details.isNotBlank()) Text(entry.details, style = MaterialTheme.typography.bodySmall)
+                            entry.amountToman?.let { Text(it.toPersianDigits().formatThousands() + " تومان") }
+                            entry.dueAtMillis?.let { Text("سررسید: " + PersianDateFormatter.format(it),
+                                color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+                            Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                                TextButton(onClick = {
+                                    scope.launch(Dispatchers.IO) {
+                            ReminderScheduler.cancel(context, LIFE_REMINDER_BASE + entry.id)
+                            database.lifeEntryDao().delete(entry.id)
+                        }
+                                }) { Text("حذف") }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (showRestoreWarning) {
+        AlertDialog(
+            onDismissRequest = { showRestoreWarning = false },
+            title = { Text("جایگزینی اطلاعات فعلی؟") },
+            text = { Text("بازیابی، اطلاعات فعلی همراه‌یار را با نسخه انتخابی جایگزین می‌کند. قبل از ادامه، از اطلاعات فعلی نسخه پشتیبان بگیر.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRestoreWarning = false
+                    importBackup.launch(arrayOf("application/octet-stream", "application/zip", "application/vnd.sqlite3", "*/*"))
+                }) { Text("انتخاب فایل پشتیبان") }
+            },
+            dismissButton = { TextButton(onClick = { showRestoreWarning = false }) { Text("انصراف") } }
+        )
+    }
+
+    if (showExportPasswordDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showExportPasswordDialog = false
+                exportPassword = ""
+                exportPasswordConfirm = ""
+            },
+            title = { Text("رمزگذاری نسخه پشتیبان") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("برای محافظت از اطلاعات، یک رمز عبور حداقل ۸ نویسه‌ای انتخاب کن. این رمز در برنامه ذخیره نمی‌شود.")
+                    OutlinedTextField(
+                        value = exportPassword,
+                        onValueChange = { exportPassword = it },
+                        label = { Text("رمز عبور") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = exportPasswordConfirm,
+                        onValueChange = { exportPasswordConfirm = it },
+                        label = { Text("تکرار رمز عبور") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = exportPassword.length >= 8 && exportPassword == exportPasswordConfirm,
+                    onClick = {
+                        pendingExportPassword = exportPassword
+                        exportPassword = ""
+                        exportPasswordConfirm = ""
+                        showExportPasswordDialog = false
+                        exportBackup.launch("hamrahyar-backup.hyenc")
+                    }
+                ) { Text("ادامه و انتخاب محل ذخیره") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showExportPasswordDialog = false
+                    exportPassword = ""
+                    exportPasswordConfirm = ""
+                }) { Text("انصراف") }
+            }
+        )
+    }
+
+    if (showRestorePasswordDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showRestorePasswordDialog = false
+                pendingRestoreUri = null
+                restorePassword = ""
+            },
+            title = { Text("رمز نسخه پشتیبان") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("اگر فایل با همراه‌یار جدید رمزگذاری شده است، رمز آن را وارد کن. برای نسخه‌های قدیمیِ بدون رمز، این قسمت را خالی بگذار.")
+                    OutlinedTextField(
+                        value = restorePassword,
+                        onValueChange = { restorePassword = it },
+                        label = { Text("رمز عبور (برای نسخه قدیمی خالی بماند)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val uri = pendingRestoreUri
+                    val password = restorePassword.takeIf { it.isNotEmpty() }?.toCharArray()
+                    pendingRestoreUri = null
+                    restorePassword = ""
+                    showRestorePasswordDialog = false
+                    if (uri != null) scope.launch {
+                        try {
+                            runCatching {
+                                withContext(Dispatchers.IO) {
+                                    DatabaseBackup.restore(context, database, uri, password)
+                                }
+                            }
+                                .onSuccess {
+                                    Toast.makeText(context, "بازیابی انجام شد؛ برنامه دوباره باز می‌شود.", Toast.LENGTH_LONG).show()
+                                    (context as? Activity)?.recreate()
+                                }
+                                .onFailure { Toast.makeText(context, "بازیابی انجام نشد: ${it.message}", Toast.LENGTH_LONG).show() }
+                        } finally {
+                            password?.fill('\u0000')
+                        }
+                    }
+                }) { Text("بررسی و بازیابی") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showRestorePasswordDialog = false
+                    pendingRestoreUri = null
+                    restorePassword = ""
+                }) { Text("انصراف") }
+            }
+        )
+    }
+
+    if (showForm) {
+        AlertDialog(onDismissRequest = { showForm = false }, title = { Text("افزودن به " + selectedModule) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("عنوان") }, singleLine = true)
+                    OutlinedTextField(value = details, onValueChange = { details = it },
+                        label = { Text("توضیحات، نشانی یا جزئیات") }, minLines = 2)
+                    OutlinedButton(onClick = { reminderTypeMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("نوع یادآوری: ${reminderType.label}")
+                    }
+                    DropdownMenu(expanded = reminderTypeMenuExpanded, onDismissRequest = { reminderTypeMenuExpanded = false }) {
+                        ReminderType.all.forEach { option ->
+                            DropdownMenuItem(text = { Text(option.label) }, onClick = {
+                                reminderType = option
+                                reminderTypeMenuExpanded = false
+                            })
+                        }
+                    }
+                    OutlinedTextField(value = amount, onValueChange = {
+                        amount = it.normalizeDigits().filter { ch -> ch in '0'..'9' }
+                    }, label = { Text("مبلغ به تومان (اختیاری)") }, singleLine = true)
+                    OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(dueAt?.let { "تاریخ: " + PersianDateFormatter.format(it) } ?: "تعیین تاریخ اختیاری")
+                    }
+                    OutlinedButton(enabled = dueAt != null, onClick = {
+                        val base = dueAt ?: System.currentTimeMillis()
+                        val calendar = java.util.Calendar.getInstance().apply { timeInMillis = base }
+                        TimePickerDialog(context, { _, hour, minute ->
+                            val updated = java.util.Calendar.getInstance().apply {
+                                timeInMillis = base
+                                set(java.util.Calendar.HOUR_OF_DAY, hour)
+                                set(java.util.Calendar.MINUTE, minute)
+                                set(java.util.Calendar.SECOND, 0)
+                                set(java.util.Calendar.MILLISECOND, 0)
+                            }
+                            dueAt = updated.timeInMillis
+                        }, calendar.get(java.util.Calendar.HOUR_OF_DAY),
+                            calendar.get(java.util.Calendar.MINUTE), true).show()
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(dueAt?.let { "ساعت یادآوری: " + formatPersianTime(it) } ?: "ابتدا تاریخ را انتخاب کن")
+                    }
+                    OutlinedButton(enabled = dueAt != null, onClick = { repeatMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("تکرار یادآوری: " + when (repeatIntervalDays) {
+                            1 -> "روزانه"; 7 -> "هفتگی"; 30 -> "ماهانه شمسی"
+                            365 -> "سالانه شمسی"; else -> "بدون تکرار"
+                        })
+                    }
+                    DropdownMenu(expanded = repeatMenuExpanded, onDismissRequest = { repeatMenuExpanded = false }) {                        listOf(null to "بدون تکرار", 1 to "روزانه", 7 to "هفتگی",
+                            30 to "ماهانه شمسی", 365 to "سالانه شمسی")
+                            .forEach { (days, label) ->
+                                DropdownMenuItem(text = { Text(label) }, onClick = {
+                                    repeatIntervalDays = days
+                                    repeatMenuExpanded = false
+                                })
+                            }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(enabled = title.isNotBlank() && (repeatIntervalDays == null || dueAt != null), onClick = {
+                    val selectedReminderType = reminderType
+                    val entry = LifeEntryEntity(module = selectedModule, title = title.trim(),
+                        details = details.trim(), amountToman = amount.toLongOrNull(), dueAtMillis = dueAt,
+                        repeatIntervalDays = repeatIntervalDays,
+                        reminderType = selectedReminderType.key)
+                    scope.launch {
+                        val id = withContext(Dispatchers.IO) {
+                            database.lifeEntryDao().insert(entry)
+                        }
+                        entry.dueAtMillis?.let { due ->
+                            onScheduleReminder(
+                                LIFE_REMINDER_BASE + id, entry.title, due,
+                                selectedReminderType.notificationMessage, entry.repeatIntervalDays
+                            )
+                        }
+                    }
+                    title = ""; details = ""; amount = ""; dueAt = null; repeatIntervalDays = null; reminderType = ReminderType.GENERAL; showForm = false
+                }) { Text("ذخیره") }
+            },
+            dismissButton = { TextButton(onClick = { showForm = false }) { Text("انصراف") } })
+    }
+    if (showDatePicker) {
+        PersianDatePickerDialog(
+            initialMillis = dueAt,
+            onDismiss = { showDatePicker = false },
+            onDateSelected = { selected -> dueAt = mergeDateAndTime(selected, dueAt); showDatePicker = false }
+        )
+    }
+}
+
+@Composable
+private fun BudgetProgressCard(budget: BudgetEntity, database: HamrahYarDatabase) {
+    val monthRange = persianMonthRangeMillis()
+    val spent by database.expenseDao()
+        .observeCategoryExpensesBetween(budget.category, monthRange.first, monthRange.second)
+        .collectAsState(initial = 0L)
+    val safeLimit = budget.monthlyLimitToman.coerceAtLeast(1L)
+    val safeSpent = spent.coerceAtLeast(0L)
+    val ratio = (safeSpent.toDouble() / safeLimit.toDouble()).coerceIn(0.0, 1.0).toFloat()
+    val percentage = (safeSpent.toDouble() * 100.0 / safeLimit.toDouble()).roundToInt()
+    Card(shape = RoundedCornerShape(15.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(budget.category, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text("${percentage.toLong().toPersianDigits()}٪",
+                    style = MaterialTheme.typography.labelMedium)
+            }
+            LinearProgressIndicator(progress = { ratio }, modifier = Modifier.fillMaxWidth())
+            Text(
+                "${spent.toPersianDigits().formatThousands()} از ${budget.monthlyLimitToman.toPersianDigits().formatThousands()} تومان",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary
+            )
+        }
+    }
+}
+
+private fun persianMonthRangeMillis(): Pair<Long, Long> {
+    val calendar = android.icu.util.Calendar.getInstance(
+        android.icu.util.TimeZone.getDefault(),
+        android.icu.util.ULocale("fa_IR@calendar=persian")
+    )
+    calendar.set(android.icu.util.Calendar.DAY_OF_MONTH, 1)
+    calendar.set(android.icu.util.Calendar.HOUR_OF_DAY, 0)
+    calendar.set(android.icu.util.Calendar.MINUTE, 0)
+    calendar.set(android.icu.util.Calendar.SECOND, 0)
+    calendar.set(android.icu.util.Calendar.MILLISECOND, 0)
+    val start = calendar.timeInMillis
+    calendar.add(android.icu.util.Calendar.MONTH, 1)
+    return start to calendar.timeInMillis
+}
+
+@Composable
+private fun MiniMoneyCard(title: String, amount: Long, tint: Color, modifier: Modifier = Modifier) {
+    Card(modifier = modifier, shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = tint, style = MaterialTheme.typography.bodySmall)
+            Text("${amount.toPersianDigits().formatThousands()}",
+                fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            Text("تومان", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.secondary)
+        }
+    }
+}
+
+private fun String.normalizeDigits(): String = map { ch ->
+    when (ch) {
+        in '۰'..'۹' -> ('0'.code + (ch.code - '۰'.code)).toChar()
+        in '٠'..'٩' -> ('0'.code + (ch.code - '٠'.code)).toChar()
+        else -> ch
+    }
+}.joinToString("")
+
+private fun String.toPersianDigits(): String {
+    val digits = charArrayOf('۰','۱','۲','۳','۴','۵','۶','۷','۸','۹')
+    return map { if (it in '0'..'9') digits[it - '0'] else it }.joinToString("")
+}
+private fun String.formatThousands(): String = reversed().chunked(3).joinToString("٬").reversed()
+private fun Long.toPersianDigits(): String = toString().toPersianDigits()
+
+@Composable
+private fun CategoryPicker(value: String, onSelected: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("دسته‌بندی: $value")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            listOf("خوراک", "حمل‌ونقل", "مسکن", "قبوض", "درمان", "آموزش", "تفریح", "خرید", "شخصی", "خانه", "کار", "تحصیل", "سلامت", "مالی", "خانواده", "متفرقه").forEach {
+                DropdownMenuItem(text = { Text(it) }, onClick = {
+                    onSelected(it)
+                    expanded = false
+                })
+            }
+        }
+    }
+}
+
+@Composable
+private fun PriorityPicker(value: Int, onSelected: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val label = when (value) { 3 -> "زیاد"; 1 -> "کم"; else -> "معمولی" }
+    Column {
+        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("اولویت: $label")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            listOf(3 to "زیاد", 2 to "معمولی", 1 to "کم").forEach { (level, name) ->
+                DropdownMenuItem(text = { Text(name) }, onClick = {
+                    onSelected(level)
+                    expanded = false
+                })
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryCard(
+    title: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surface
+) {
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
-            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(title, style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary)
         }
     }
 }
 
 @Composable
-private fun TaskRow(task: TaskItem, onToggle: () -> Unit) {
-    Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Checkbox(checked = task.done, onCheckedChange = { onToggle() })
+private fun TaskRow(task: TaskEntity, onEdit: () -> Unit, onToggle: () -> Unit, onDelete: () -> Unit) {
+    Card(shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = task.isDone, onCheckedChange = { onToggle() })
+                Text(task.title, modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (task.isDone) MaterialTheme.colorScheme.secondary
+                    else MaterialTheme.colorScheme.onSurface)
+                Icon(if (task.isDone) Icons.Default.CheckCircle else Icons.Default.Notifications,
+                    contentDescription = if (task.isDone) "انجام‌شده" else "در انتظار",
+                    tint = MaterialTheme.colorScheme.primary)
+                TextButton(onClick = onEdit) { Text("ویرایش") }
+                TextButton(onClick = onDelete) { Text("حذف") }
+            }
             Text(
-                text = task.title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
-                color = if (task.done) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface
-            )
-            Icon(
-                if (task.done) Icons.Default.CheckCircle else Icons.Default.Notifications,
-                contentDescription = if (task.done) "انجام‌شده" else "در انتظار",
-                tint = MaterialTheme.colorScheme.primary
+                "${task.category} • اولویت ${when (task.priority) { 3 -> "زیاد"; 1 -> "کم"; else -> "معمولی" }}${task.dueAtMillis?.let { " • ${PersianDateFormatter.format(it)}" } ?: ""}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.padding(start = 52.dp, bottom = 4.dp)
             )
         }
     }
 }
+
+private fun mergeDateAndTime(selectedDateMillis: Long, previousMillis: Long?): Long {
+    val selected = java.util.Calendar.getInstance().apply { timeInMillis = selectedDateMillis }
+    if (previousMillis != null) {
+        val previous = java.util.Calendar.getInstance().apply { timeInMillis = previousMillis }
+        selected.set(java.util.Calendar.HOUR_OF_DAY, previous.get(java.util.Calendar.HOUR_OF_DAY))
+        selected.set(java.util.Calendar.MINUTE, previous.get(java.util.Calendar.MINUTE))
+    }
+    selected.set(java.util.Calendar.SECOND, 0)
+    selected.set(java.util.Calendar.MILLISECOND, 0)
+    return selected.timeInMillis
+}
+
+private fun formatPersianTime(millis: Long): String =
+    java.text.SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(millis)).toPersianDigits()
