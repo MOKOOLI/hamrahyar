@@ -44,6 +44,7 @@ import ir.hamrahyar.app.PersianDatePickerDialog
 import ir.hamrahyar.app.calendar.PersianDateFormatter
 import ir.hamrahyar.app.data.DocumentEntity
 import ir.hamrahyar.app.data.HamrahYarDatabase
+import ir.hamrahyar.app.widget.ReminderWidget
 import ir.hamrahyar.app.documents.DocumentReminderInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -196,6 +197,7 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
                                         runCatching { withContext(Dispatchers.IO) { dao.archive(item.id) } }
                                             .onSuccess {
                                     DocumentExpirationScheduler.cancel(context, item.id)
+                                    ReminderWidget.refresh(context)
                                     Toast.makeText(context, "سند بایگانی شد.", Toast.LENGTH_SHORT).show()
                                 }
                                             .onFailure { Toast.makeText(context, "بایگانی انجام نشد.", Toast.LENGTH_SHORT).show() }
@@ -275,6 +277,7 @@ fun DocumentHubScreen(database: HamrahYarDatabase, modifier: Modifier = Modifier
                         }.onSuccess { savedDocument ->
                             savedDocument?.let { saved ->
                                 DocumentExpirationScheduler.schedule(context, saved)
+                                ReminderWidget.refresh(context)
                                 if (saved.expirationAtMillis != null && Build.VERSION.SDK_INT >= 33 &&
                                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                                     != PackageManager.PERMISSION_GRANTED
