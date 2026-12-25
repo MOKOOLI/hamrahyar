@@ -471,222 +471,192 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 }
             }
         ) { padding ->
-            Column(
-                modifier = Modifier.fillMaxSize().padding(padding)
-                    .padding(horizontal = 20.dp, vertical = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !exactAlarmAllowed) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text("برای اجرای دقیق یادآورها، مجوز آلارم را فعال کن.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = {
-                                val settingsIntent = Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
-                                    data = Uri.parse("package:${context.packageName}")
-                                }
-                                runCatching { context.startActivity(settingsIntent) }
-                                    .onFailure { Toast.makeText(context, "باز کردن تنظیمات آلارم ممکن نشد.", Toast.LENGTH_LONG).show() }
-                            }) {
-                                Text("فعال‌سازی آلارم دقیق")
-                            }
-                        }
-                    }
-                }
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = adaptive(0xFFE2F3F0))
+            val dashboardPadding = Modifier.fillMaxSize().padding(padding)
+                .padding(horizontal = 20.dp)
+            if (selectedTab == 0) {
+                LazyColumn(
+                    modifier = dashboardPadding,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = adaptive(0xFF087F72),
-                            modifier = Modifier.padding(1.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.AutoAwesome,
-                                contentDescription = "نشان همراه‌یار",
-                                tint = Color.White,
-                                modifier = Modifier.padding(11.dp)
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                "همراه‌یار",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = adaptive(0xFF064B43)
-                            )
-                            Text(
-                                "همراه هوشمند زندگی روزمره",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = adaptive(0xFF47736D)
-                            )
-                            TextButton(onClick = { showProfileSetup = true }) {
-                                Text("ویرایش نام و رنگ‌بندی")
-                            }
-                        }
-                    }
-                }
-                if (selectedTab == 2) {
-                    FinanceScreen(database, Modifier.weight(1f))
-                } else if (selectedTab == 3) {
-                    LifeHubScreen(
-                        database,
-                        Modifier.weight(1f),
-                        onScheduleReminder = { id, title, due, message, interval, sound, vibration, customUri, customFileName ->
-                            scheduleReminder(id, title, due, message, interval, sound, vibration, customUri, customFileName)
-                        }
-                    )
-                } else if (selectedTab == 4) {
-                    MoreHubScreen(
-                        modifier = Modifier.weight(1f),
-                        onCommunications = { selectedTab = 7 },
-                        onDocuments = { selectedTab = 5 },
-                        onAbout = { selectedTab = 6 }
-                    )
-                } else if (selectedTab == 7) {
-                    ScheduledCommunicationsScreen(database, Modifier.weight(1f))
-                } else if (selectedTab == 5) {
-                    DocumentHubScreen(database, Modifier.weight(1f))
-                } else if (selectedTab == 1) {
-                    CalendarScreen(tasks, Modifier.weight(1f))
-                } else if (selectedTab == 6) {
-                    AboutContactScreen(Modifier.weight(1f))
-                } else {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = profilePrimaryColor(selectedTheme))
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                if (userName.isBlank()) "سلام، روزت بخیر 🌿" else "سلام $userName 👋",
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                            SeasonCornerBadge(currentSeason)
-                        }
-                        Text(
-                            "امروز را با آرامش و برنامه‌ریزی پیش ببر.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = adaptive(0xFFE0F4EF)
-                        )
-                        SeasonalQuoteCard(homeQuote)
-                        OccasionHighlightCard()
-                    }
-                }
-                if (reminderPermissionDenied) {
-                    Card(shape = RoundedCornerShape(14.dp)) {
-                        Text("مجوز اعلان داده نشد؛ کارها ذخیره می‌شوند اما یادآوری نمایش داده نمی‌شود.",
-                            modifier = Modifier.padding(12.dp),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SummaryCard(
-                        "کارهای باقی‌مانده",
-                        tasks.count { !it.isDone }.toString(),
-                        Modifier.weight(1f),
-                        adaptive(0xFFE5F3F1)
-                    )
-                    SummaryCard(
-                        "انجام‌شده",
-                        tasks.count { it.isDone }.toString(),
-                        Modifier.weight(1f),
-                        adaptive(0xFFF0EAF9)
-                    )
-                }
-                ForgottenRemindersCard { title ->
-                    editingTask = null
-                    newTitle = title
-                    dueAtMillis = null
-                    showAdvancedReminderOptions = false
-                    showAddDialog = true
-                }
-                if (expiringDocuments.isNotEmpty()) {
-                    Card(shape = RoundedCornerShape(14.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {                                Text("اسناد نیازمند پیگیری", fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    "${expiringDocuments.size} سند منقضی‌شده یا دارای موعد انقضا در ۳۰ روز آینده",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
-                                Text(
-                                    expiringDocuments.take(2).joinToString("، ") { it.title },
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-                            TextButton(onClick = { selectedTab = 5 }) { Text("اسناد") }
-                        }
-                    }
-                }
-                if (upcomingLifeEntries.isNotEmpty()) {
-                    Text("موعدهای نزدیک زندگی", style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold)
-                    upcomingLifeEntries.take(4).forEach { entry ->
-                        Card(shape = RoundedCornerShape(14.dp)) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !exactAlarmAllowed) {
+                        item(key = "exact-alarm-permission") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                             ) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(entry.title, fontWeight = FontWeight.SemiBold)
-                                    Text(entry.module, style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.secondary)
-                                    entry.dueAtMillis?.let { due ->
-                                        Text(PersianDateFormatter.format(due, "EEEE، d MMMM"),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.primary)
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("برای اجرای دقیق یادآورها، مجوز آلارم را فعال کن.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Button(onClick = {
+                                        val settingsIntent = Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+                                            data = Uri.parse("package:${context.packageName}")
+                                        }
+                                        runCatching { context.startActivity(settingsIntent) }
+                                            .onFailure { Toast.makeText(context, "باز کردن تنظیمات آلارم ممکن نشد.", Toast.LENGTH_LONG).show() }
+                                    }) {
+                                        Text("فعال‌سازی آلارم دقیق")
                                     }
                                 }
-                                TextButton(onClick = { selectedTab = 3 }) { Text("مشاهده") }
                             }
                         }
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Event, contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary)
-                    Text("  کارهای من", style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold)
-                }
-                if (tasks.isEmpty()) {
-                    Card(shape = RoundedCornerShape(18.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("هنوز کاری ثبت نکرده‌ای.", fontWeight = FontWeight.SemiBold)
-                            Text("با دکمه افزودن، اولین کار را ثبت کن.")
+                    item(key = "brand-header") {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(containerColor = adaptive(0xFFE2F3F0))
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = adaptive(0xFF087F72),
+                                    modifier = Modifier.padding(1.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.AutoAwesome,
+                                        contentDescription = "نشان همراه‌یار",
+                                        tint = Color.White,
+                                        modifier = Modifier.padding(11.dp)
+                                    )
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("همراه‌یار", style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.ExtraBold, color = adaptive(0xFF064B43))
+                                    Text("همراه هوشمند زندگی روزمره", style = MaterialTheme.typography.bodySmall,
+                                        color = adaptive(0xFF47736D))
+                                    TextButton(onClick = { showProfileSetup = true }) {
+                                        Text("ویرایش نام و رنگ‌بندی")
+                                    }
+                                }
+                            }
                         }
                     }
-                } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(tasks, key = { it.id }) { task ->
+                    item(key = "welcome-card") {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(22.dp),
+                            colors = CardDefaults.cardColors(containerColor = profilePrimaryColor(selectedTheme))
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        if (userName.isBlank()) "سلام، روزت بخیر 🌿" else "سلام $userName 👋",
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                    SeasonCornerBadge(currentSeason)
+                                }
+                                Text("امروز را با آرامش و برنامه‌ریزی پیش ببر.",
+                                    style = MaterialTheme.typography.bodyMedium, color = adaptive(0xFFE0F4EF))
+                                SeasonalQuoteCard(homeQuote)
+                                OccasionHighlightCard()
+                            }
+                        }
+                    }
+                    if (reminderPermissionDenied) {
+                        item(key = "notification-permission-warning") {
+                            Card(shape = RoundedCornerShape(14.dp)) {
+                                Text("مجوز اعلان داده نشد؛ کارها ذخیره می‌شوند اما یادآوری نمایش داده نمی‌شود.",
+                                    modifier = Modifier.padding(12.dp), color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                    item(key = "task-summary") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SummaryCard("کارهای باقی‌مانده", tasks.count { !it.isDone }.toString(),
+                                Modifier.weight(1f), adaptive(0xFFE5F3F1))
+                            SummaryCard("انجام‌شده", tasks.count { it.isDone }.toString(),
+                                Modifier.weight(1f), adaptive(0xFFF0EAF9))
+                        }
+                    }
+                    item(key = "forgotten-reminders") {
+                        ForgottenRemindersCard { title ->
+                            editingTask = null
+                            newTitle = title
+                            dueAtMillis = null
+                            showAdvancedReminderOptions = false
+                            showAddDialog = true
+                        }
+                    }
+                    if (expiringDocuments.isNotEmpty()) {
+                        item(key = "expiring-documents") {
+                            Card(shape = RoundedCornerShape(14.dp)) {
+                                Row(Modifier.fillMaxWidth().padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text("اسناد نیازمند پیگیری", fontWeight = FontWeight.SemiBold)
+                                        Text("${expiringDocuments.size} سند منقضی‌شده یا دارای موعد انقضا در ۳۰ روز آینده",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.secondary)
+                                        Text(expiringDocuments.take(2).joinToString("، ") { it.title },
+                                            style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    TextButton(onClick = { selectedTab = 5 }) { Text("اسناد") }
+                                }
+                            }
+                        }
+                    }
+                    if (upcomingLifeEntries.isNotEmpty()) {
+                        item(key = "upcoming-life-heading") {
+                            Text("موعدهای نزدیک زندگی", style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold)
+                        }
+                        items(upcomingLifeEntries.take(4), key = { "life-${it.id}" }) { entry ->
+                            Card(shape = RoundedCornerShape(14.dp)) {
+                                Row(Modifier.fillMaxWidth().padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(entry.title, fontWeight = FontWeight.SemiBold)
+                                        Text(entry.module, style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.secondary)
+                                        entry.dueAtMillis?.let { due ->
+                                            Text(PersianDateFormatter.format(due, "EEEE، d MMMM"),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
+                                    TextButton(onClick = { selectedTab = 3 }) { Text("مشاهده") }
+                                }
+                            }
+                        }
+                    }
+                    item(key = "task-list-heading") {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Event, contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary)
+                            Text("  کارهای من", style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    if (tasks.isEmpty()) {
+                        item(key = "empty-tasks") {
+                            Card(shape = RoundedCornerShape(18.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("هنوز کاری ثبت نکرده‌ای.", fontWeight = FontWeight.SemiBold)
+                                    Text("با دکمه افزودن، اولین کار را ثبت کن.")
+                                }
+                            }
+                        }
+                    } else {
+                        items(tasks, key = { "task-${it.id}" }) { task ->
                             TaskRow(task = task, onEdit = {
                                 editingTask = task
                                 newTitle = task.title
@@ -697,7 +667,8 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                                 selectedReminderVibration = ReminderAudioSettings.normalizeVibration(task.reminderVibration)
                                 selectedCustomSoundUri = task.customSoundUri
                                 selectedCustomAudio = task.customSoundFileName?.let { name ->
-                                    ReminderAudioStore.StoredAudio(name, task.customSoundMimeType ?: "", task.customSoundSizeBytes ?: 0L, task.customSoundSha256 ?: "", "صدای ذخیره‌شده")
+                                    ReminderAudioStore.StoredAudio(name, task.customSoundMimeType ?: "",
+                                        task.customSoundSizeBytes ?: 0L, task.customSoundSha256 ?: "", "صدای ذخیره‌شده")
                                 }
                                 showAdvancedReminderOptions = true
                                 showAddDialog = true
@@ -722,6 +693,52 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         }
                     }
                 }
+            } else {
+                Column(
+                    modifier = dashboardPadding.padding(vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(containerColor = adaptive(0xFFE2F3F0))
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(shape = RoundedCornerShape(16.dp), color = adaptive(0xFF087F72),
+                                modifier = Modifier.padding(1.dp)) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = "نشان همراه‌یار",
+                                    tint = Color.White, modifier = Modifier.padding(11.dp))
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("همراه‌یار", style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.ExtraBold, color = adaptive(0xFF064B43))
+                                Text("همراه هوشمند زندگی روزمره", style = MaterialTheme.typography.bodySmall,
+                                    color = adaptive(0xFF47736D))
+                                TextButton(onClick = { showProfileSetup = true }) {
+                                    Text("ویرایش نام و رنگ‌بندی")
+                                }
+                            }
+                        }
+                    }
+                    when (selectedTab) {
+                        2 -> FinanceScreen(database, Modifier.weight(1f))
+                        3 -> LifeHubScreen(database, Modifier.weight(1f),
+                            onScheduleReminder = { id, title, due, message, interval, sound, vibration, customUri, customFileName ->
+                                scheduleReminder(id, title, due, message, interval, sound, vibration, customUri, customFileName)
+                            })
+                        4 -> MoreHubScreen(modifier = Modifier.weight(1f),
+                            onCommunications = { selectedTab = 7 },
+                            onDocuments = { selectedTab = 5 },
+                            onAbout = { selectedTab = 6 })
+                        7 -> ScheduledCommunicationsScreen(database, Modifier.weight(1f))
+                        5 -> DocumentHubScreen(database, Modifier.weight(1f))
+                        1 -> CalendarScreen(tasks, Modifier.weight(1f))
+                        6 -> AboutContactScreen(Modifier.weight(1f))
+                    }
                 }
             }
         }
