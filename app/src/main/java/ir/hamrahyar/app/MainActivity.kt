@@ -74,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -475,7 +476,7 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                 .padding(horizontal = 20.dp)
             if (selectedTab == 0) {
                 LazyColumn(
-                    modifier = dashboardPadding,
+                    modifier = dashboardPadding.testTag("dashboard-list"),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
