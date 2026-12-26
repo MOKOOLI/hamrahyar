@@ -64,7 +64,9 @@ jobs:
     name: آزمون پایگاه داده روی شبیه‌ساز
     needs: verify
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # TCG-only hosted emulators can vary substantially in speed. The 45-minute
+    # limit interrupted a valid encryption/restore test on a loaded runner.
+    timeout-minutes: 60
     env:
       # Hosted Ubuntu runners do not expose KVM; current Android Emulator requires explicit TCG opt-in.
       ANDROID_I_WANT_MY_TCG: "yes"
