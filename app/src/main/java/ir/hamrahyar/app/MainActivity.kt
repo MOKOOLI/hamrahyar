@@ -639,10 +639,13 @@ private fun HamrahYarApp(database: HamrahYarDatabase) {
                         }
                     }
                     item(key = "task-list-heading") {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             Icon(Icons.Default.Event, contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary)
-                            Text("  کارهای من", style = MaterialTheme.typography.titleLarge,
+                            Text("کارهای من", style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.SemiBold)
                         }
                     }
