@@ -92,7 +92,11 @@ jobs:
           PLAY_AAB="$(find app/build/outputs/bundle/play -maxdepth 1 -name '*.aab' -print -quit)"
           BAZAAR_AAB="$(find app/build/outputs/bundle/bazaar -maxdepth 1 -name '*.aab' -print -quit)"
           test -n "$APK" && test -n "$PLAY_AAB" && test -n "$BAZAAR_AAB"
-          apksigner verify --verbose --print-certs "$APK"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT" && test -d "$SDK_ROOT/build-tools"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
           jarsigner -verify "$PLAY_AAB"
           echo "APK, Play AAB and Bazaar AAB were produced. Bazaar AAB is intentionally unsigned; Bazaar's official signer step is still required to create its BIN."
 
