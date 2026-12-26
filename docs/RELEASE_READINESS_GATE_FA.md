@@ -1,6 +1,6 @@
 # دروازه آمادگی انتشار عمومی همراه‌یار
 
-تاریخ ارزیابی: ۲۵ دسامبر ۲۰۲۶  
+تاریخ ارزیابی: ۲۶ دسامبر ۲۰۲۶  
 شاخه ارزیابی: `feature/exact-alarm-ui`  
 وضعیت: **NOT READY — انتشار عمومی هنوز مجاز نیست**
 
@@ -11,7 +11,7 @@
 - اجرای GitHub Actions شماره 1076 در SHA ثبت‌شده خودش با ۲ از ۲ job موفق و ۷۵ از ۷۵ آزمون instrumentation موفق پایان یافته است.
 - این اجرا شامل آزمون واحد، lint، ساخت APK آزمایشی و آزمون‌های instrumentation دیتابیس روی emulator بوده است.
 - APK تولیدشده در آن اجرا Debug است و نباید به‌عنوان بسته قابل انتشار معرفی شود.
-- workflow فعلی `.github/workflows/android.yml` در بخش `--dry-run` فقط گراف وظایف `assembleRelease`, `bundlePlay`, `bundleBazaar` را بررسی می‌کند؛ چون dry-run است، امضا و تولید واقعی خروجی‌های Release را اثبات نمی‌کند.
+- workflow اصلی `.github/workflows/android.yml` همچنان فقط گراف وظایف Release را با `--dry-run` بررسی می‌کند. یک workflow دستی جدید در `.github/workflows/release-candidate.yml` روی همین شاخه اضافه شده که پس از تنظیم Environment و secrets، APK امضاشده و AABهای Play/Bazaar را می‌سازد؛ این workflow هنوز اجرا نشده و تولید واقعی خروجی را اثبات نمی‌کند.
 - job با نام instrumentation در workflow فعلی تست‌های دیتابیس/Room را اجرا می‌کند؛ این job آزمون جامع UI، screenshot، TalkBack یا آزمون end-to-end تمام صفحات نیست.
 - تغییرات مستنداتی بعد از CI موفق، به‌دلیل `paths-ignore` در workflow، اجرای خودکار emulator را فعال نمی‌کنند. هر تغییر اجرایی باید CI را دوباره اجرا کند.
 
@@ -22,8 +22,8 @@
 | تثبیت کد و CI روی SHA نهایی | باز | اجرای موفق workflow کامل روی SHA نهایی کد |
 | QA روی دستگاه واقعی | باز | نصب و آزمون سناریوهای زیر روی چند نسخه/سازنده Android |
 | UI/UX و دسترس‌پذیری | باز | اصلاح موارد اولویت‌دار و آزمون اندازه صفحه، فونت، RTL و TalkBack |
-| امضای هویت برنامه K_app | باز | keystore مالک و secrets امن، fingerprint ثبت‌شده و آزمون نصب |
-| امضای آپلود Play با K_upload | باز | keystore آپلود، secrets امن و بررسی AAB واقعی |
+| امضای هویت برنامه K_app | مسدود تا تنظیم secrets | افزودن keystore و secrets در Environment با نام `release-signing`، ساخت APK، fingerprint و آزمون نصب |
+| امضای آپلود Play با K_upload | مسدود تا تنظیم secrets | افزودن keystore آپلود و secrets در Environment، ساخت و اعتبارسنجی AAB واقعی |
 | خروجی واقعی کافه‌بازار | باز | ساخت bundle، امضای BIN با روش رسمی و اعتبارسنجی نصب |
 | سیاست حریم خصوصی | باز | تطبیق با merged manifest و dependencyها، انتشار URL عمومی HTTPS |
 | فرم‌های فروشگاه | باز | Data safety و اظهارنامه‌های Play/Bazaar مطابق رفتار واقعی بسته |
@@ -61,17 +61,17 @@
 
 کلیدها و رمزها فقط توسط مالک در GitHub Environment امن وارد شوند؛ هرگز در issue، commit، چت یا فایل مخزن قرار نگیرند.
 
-نام متغیرهای مورد انتظار در تنظیم فعلی Gradle:
-- `HAMRAHYAR_APP_KEYSTORE_PATH`
+نام secrets لازم در GitHub Environment `release-signing` برای workflow جدید:
+- `HAMRAHYAR_APP_KEYSTORE_B64` (محتوای keystore به Base64)
 - `HAMRAHYAR_APP_KEYSTORE_PASSWORD`
 - `HAMRAHYAR_APP_KEY_ALIAS`
 - `HAMRAHYAR_APP_KEY_PASSWORD`
-- `HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PATH`
+- `HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_B64` (محتوای keystore به Base64)
 - `HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PASSWORD`
 - `HAMRAHYAR_PLAY_UPLOAD_KEY_ALIAS`
 - `HAMRAHYAR_PLAY_UPLOAD_KEY_PASSWORD`
 
-نکته: اسامی Base64 به‌تنهایی کافی نیستند؛ پیکربندی فعلی Gradle مسیر فایل keystore را می‌خواند. اگر workflow آینده قرار است از secret نوع Base64 استفاده کند، باید در runner آن را به فایل موقت امن تبدیل کند و پس از job پاک‌سازی کند. هیچ‌یک از این secrets در این مرحله تنظیم یا آزمایش نشده‌اند.
+workflow جدید مقادیر Base64 را در runner به فایل موقت با دسترسی محدود تبدیل می‌کند، مسیر فایل را به Gradle می‌دهد و در پایان پاک‌سازی می‌کند. هشت secret زیر لازم‌اند: `HAMRAHYAR_APP_KEYSTORE_B64`, `HAMRAHYAR_APP_KEYSTORE_PASSWORD`, `HAMRAHYAR_APP_KEY_ALIAS`, `HAMRAHYAR_APP_KEY_PASSWORD`, `HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_B64`, `HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PASSWORD`, `HAMRAHYAR_PLAY_UPLOAD_KEY_ALIAS`, `HAMRAHYAR_PLAY_UPLOAD_KEY_PASSWORD`. وضعیت وجود/مقدار secrets از طریق اتصال فعلی قابل مشاهده نیست؛ اجرای workflow پس از افزودن آن‌ها لازم است. AAB کافه‌بازار عمداً بدون امضا تولید می‌شود و برای ساخت BIN هنوز مرحله امضای رسمی بازار لازم است.
 
 ## ۵. حریم خصوصی
 
@@ -84,10 +84,10 @@
 3. اجرای CI کامل روی SHA نهایی runtime.
 4. QA واقعی روی گوشی و رفع اشکالات.
 5. انتشار سیاست حریم خصوصی و تکمیل اطلاعات فروشگاه.
-6. تنظیم signing secrets توسط مالک و ساخت واقعی Release APK/AAB/BIN.
+6. ایجاد Environment با نام `release-signing`، افزودن هشت secret موردنیاز، اجرای workflow دستی و دریافت APK/AABهای کاندید؛ سپس امضای رسمی خروجی بازار.
 7. تأیید fingerprint، نصب و آزمون بسته‌های امضاشده.
 8. بازبینی نهایی و اخذ اجازه صریح مالک برای ارسال به فروشگاه‌ها.
 
 ## ۷. محدودیت تغییرات در این مرحله
 
-این سند هیچ کلید، نسخه، شاخه اصلی یا وضعیت انتشار را تغییر نمی‌دهد. تا زمان تأیید صریح مالک، `main` و PR شماره 5 دست‌نخورده می‌مانند. ساخت بسته Release یا ارسال به فروشگاه بدون signing secrets و مجوز مالک انجام نمی‌شود.
+workflow کاندید انتشار فقط دستی است و هیچ بسته‌ای را به فروشگاه ارسال یا منتشر نمی‌کند. کلیدها و رمزها نباید در چت، issue یا commit قرار گیرند. تا زمان تأیید صریح مالک، `main` و PR شماره 5 دست‌نخورده می‌مانند؛ ارسال به فروشگاه فقط پس از تکمیل همه دروازه‌ها و اجازه صریح مالک انجام می‌شود.
