@@ -1,0 +1,105 @@
+name: ساخت بسته‌های انتشار همراه‌یار
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hamrahyar-release-candidate
+  cancel-in-progress: false
+
+jobs:
+  build-release:
+    name: ساخت APK و AAB امضاشده
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: release-signing
+    steps:
+      - name: دریافت کد
+        uses: actions/checkout@v4
+
+      - name: نصب Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: آماده‌سازی Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: آماده‌سازی Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+
+      - name: اعتبارسنجی و آماده‌سازی امن کلیدها
+        shell: bash
+        env:
+          APP_KEYSTORE_B64: ${{ secrets.HAMRAHYAR_APP_KEYSTORE_B64 }}
+          APP_KEYSTORE_PASSWORD: ${{ secrets.HAMRAHYAR_APP_KEYSTORE_PASSWORD }}
+          APP_KEY_ALIAS: ${{ secrets.HAMRAHYAR_APP_KEY_ALIAS }}
+          APP_KEY_PASSWORD: ${{ secrets.HAMRAHYAR_APP_KEY_PASSWORD }}
+          PLAY_KEYSTORE_B64: ${{ secrets.HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_B64 }}
+          PLAY_KEYSTORE_PASSWORD: ${{ secrets.HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PASSWORD }}
+          PLAY_KEY_ALIAS: ${{ secrets.HAMRAHYAR_PLAY_UPLOAD_KEY_ALIAS }}
+          PLAY_KEY_PASSWORD: ${{ secrets.HAMRAHYAR_PLAY_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          required=(APP_KEYSTORE_B64 APP_KEYSTORE_PASSWORD APP_KEY_ALIAS APP_KEY_PASSWORD PLAY_KEYSTORE_B64 PLAY_KEYSTORE_PASSWORD PLAY_KEY_ALIAS PLAY_KEY_PASSWORD)
+          for name in "${required[@]}"; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required release-signing secret: $name"
+              exit 1
+            fi
+          done
+          mkdir -p "$RUNNER_TEMP/hamrahyar-signing"
+          printf '%s' "$APP_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/hamrahyar-signing/app.jks"
+          printf '%s' "$PLAY_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/hamrahyar-signing/play-upload.jks"
+          test -s "$RUNNER_TEMP/hamrahyar-signing/app.jks"
+          test -s "$RUNNER_TEMP/hamrahyar-signing/play-upload.jks"
+          {
+            echo "HAMRAHYAR_APP_KEYSTORE_PATH=$RUNNER_TEMP/hamrahyar-signing/app.jks"
+            echo "HAMRAHYAR_APP_KEYSTORE_PASSWORD=$APP_KEYSTORE_PASSWORD"
+            echo "HAMRAHYAR_APP_KEY_ALIAS=$APP_KEY_ALIAS"
+            echo "HAMRAHYAR_APP_KEY_PASSWORD=$APP_KEY_PASSWORD"
+            echo "HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/hamrahyar-signing/play-upload.jks"
+            echo "HAMRAHYAR_PLAY_UPLOAD_KEYSTORE_PASSWORD=$PLAY_KEYSTORE_PASSWORD"
+            echo "HAMRAHYAR_PLAY_UPLOAD_KEY_ALIAS=$PLAY_KEY_ALIAS"
+            echo "HAMRAHYAR_PLAY_UPLOAD_KEY_PASSWORD=$PLAY_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: ساخت خروجی‌های واقعی Release
+        run: gradle :app:assembleRelease :app:bundlePlay :app:bundleBazaar --no-daemon
+
+      - name: اعتبارسنجی امضای APK و AAB
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          PLAY_AAB="$(find app/build/outputs/bundle/play -maxdepth 1 -name '*.aab' -print -quit)"
+          BAZAAR_AAB="$(find app/build/outputs/bundle/bazaar -maxdepth 1 -name '*.aab' -print -quit)"
+          test -n "$APK" && test -n "$PLAY_AAB" && test -n "$BAZAAR_AAB"
+          apksigner verify --verbose --print-certs "$APK"
+          jarsigner -verify "$PLAY_AAB"
+          echo "APK, Play AAB and Bazaar AAB were produced. Bazaar AAB is intentionally unsigned; Bazaar's official signer step is still required to create its BIN."
+
+      - name: نگهداری بسته‌های کاندید انتشار
+        uses: actions/upload-artifact@v4
+        with:
+          name: hamrahyar-release-candidates
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/play/*.aab
+            app/build/outputs/bundle/bazaar/*.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: پاک‌سازی کلیدهای موقت
+        if: always()
+        shell: bash
+        run: rm -rf "$RUNNER_TEMP/hamrahyar-signing"
