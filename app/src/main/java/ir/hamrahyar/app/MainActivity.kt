@@ -2126,6 +2126,20 @@ private fun AboutContactScreen(modifier: Modifier = Modifier) {
             }
         }
 
+        Card(shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("ایمیل دوم", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("fatemengh79@gmail.com", style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, color = adaptive(0xFF087F72))
+                Button(onClick = { uriHandler.openUri("mailto:fatemengh79@gmail.com") },
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text("ارسال ایمیل")
+                }
+            }
+        }
+
         Text(
             "از همراهی و پیشنهادهای شما سپاسگزاریم 💚",
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
