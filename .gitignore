@@ -1,0 +1,16 @@
+*.iml
+.gradle/
+.idea/
+local.properties
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+.DS_Store
+
+# Android release signing material — never commit private keys or credentials
+*.jks
+*.keystore
+*.p12
+keystore.properties
+.signing/
