@@ -1,0 +1,115 @@
+name: بررسی و ساخت اندروید
+
+on:
+  push:
+    branches: [main, feature/**, fix/**]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.ref }}
+  # Only the newest commit on a branch needs CI resources; prevent stale emulator jobs blocking it.
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: آزمون و ساخت نسخه آزمایشی
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: دریافت کد
+        uses: actions/checkout@v4
+
+      - name: نصب جاوا
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: آماده‌سازی Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: آماده‌سازی Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
+
+      - name: آزمون‌های واحد
+        run: gradle :app:testDebugUnitTest --no-daemon
+
+      - name: بررسی کد و ساخت APK
+        run: gradle :app:lintDebug :app:assembleDebug --no-daemon
+
+      - name: نگهداری APK آزمایشی
+        uses: actions/upload-artifact@v4
+        with:
+          name: hamrahyar-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  instrumentation:
+    name: آزمون پایگاه داده روی شبیه‌ساز
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # Android Emulator 37 requires explicit TCG opt-in when hosted runners lack KVM.
+      ANDROID_I_WANT_MY_TCG: "yes"
+    steps:
+      - name: دریافت کد
+        uses: actions/checkout@v4
+
+      - name: نصب جاوا
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: آماده‌سازی Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: آماده‌سازی Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
+
+      - name: آزمون پایگاه داده روی شبیه‌ساز
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          disable-linux-hw-accel: true
+          # The action splits inline scripts into separate shell invocations.
+          # Keep the entrypoint to one command; the complete POSIX script lives in the repository.
+          script: bash scripts/ci/run-instrumentation.sh
+
+      - name: جمع‌آوری اطلاعات تشخیصی شبیه‌ساز
+        if: always()
+        run: |
+          mkdir -p app/build/diagnostics
+          timeout 30s adb devices -l > app/build/diagnostics/adb-devices.txt 2>&1 || true
+          timeout 30s adb logcat -b all -d -v threadtime > app/build/diagnostics/emulator-logcat-final.txt 2>&1 || true
+          timeout 30s adb shell getprop > app/build/diagnostics/emulator-properties.txt 2>&1 || true
+
+      - name: نگهداری گزارش و لاگ آزمون‌های دستگاه
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hamrahyar-instrumentation-diagnostics
+          path: |
+            app/build/reports/androidTests/connected/debug/**
+            app/build/outputs/androidTest-results/connected/debug/**
+            app/build/diagnostics/**
+          if-no-files-found: warn
+          retention-days: 7
